@@ -29,9 +29,13 @@ public final class MonsterPerspective {
     /** Plain spider silk: the refund item handed back by the silk-enchantment recipe. */
     public static final DeferredItem<Item> SPIDER_SILK=ITEMS.registerSimpleItem("spider_silk");
     public static final String[] WEAVES={"fortune","looting","silk_touch","sharpness","protection","feather_falling","fire_protection","unbreaking","curse_of_binding","curse_of_vanishing"};
+    /** Enchantment ids applied by each weave, in the same order as {@link #WEAVES}. Curses differ from their item name. */
+    public static final String[] ENCHANTS={"fortune","looting","silk_touch","sharpness","protection","feather_falling","fire_protection","unbreaking","binding_curse","vanishing_curse"};
     static { for(String w:WEAVES) ITEMS.registerSimpleItem("silk_"+w); }
     public static final DeferredHolder<RecipeSerializer<?>, SimpleCraftingRecipeSerializer<SilkRecipe>> SILK_RECIPE=
         RECIPES.register("silk_enchant", ()->new SimpleCraftingRecipeSerializer<>(SilkRecipe::new));
+    public static final DeferredHolder<RecipeSerializer<?>, SimpleCraftingRecipeSerializer<SilkBookRecipe>> SILK_BOOK=
+        RECIPES.register("silk_book", ()->new SimpleCraftingRecipeSerializer<>(SilkBookRecipe::new));
     public static final ModConfigSpec SPEC;
     public static final ModConfigSpec.BooleanValue RESELECT;
     public static final ModConfigSpec.IntValue CHANGE_COOLDOWN, BONE_COOLDOWN;

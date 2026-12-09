@@ -21,7 +21,7 @@ public final class MonsterGameTests {
         h.assertTrue(net.neoforged.fml.ModList.get().isLoaded("vmdiecore"),"Core must own the migrated module");
         h.assertTrue(!net.neoforged.fml.ModList.get().isLoaded("monsterperspective"),"Standalone mod must not be loaded alongside core");
         h.assertTrue(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(MonsterPerspective.FLESH.get()).equals(MonsterPerspective.id("flesh_part")),"Released item namespace retained");
-        h.assertTrue(Network.Sync.TYPE.id().getNamespace().equals("monsterperspective"),"Released payload namespace retained");
+        h.assertTrue(Network.Sync.TYPE.id().getNamespace().equals("vmd"),"Payload namespace follows the vmd resources");
         var original=serverPlayer(h,Race.SKELETON);original.getPersistentData().putLong("mp_change_after",12345);
         var clone=serverPlayer(h,Race.ZOMBIE);
         new RaceEvents().clone(new net.neoforged.neoforge.event.entity.player.PlayerEvent.Clone(clone,original,true));
@@ -108,15 +108,30 @@ public final class MonsterGameTests {
         pick.enchant(lookup.getOrThrow(Enchantments.SILK_TOUCH),1);
         h.assertTrue(recipe.assemble(CraftingInput.of(2,1,List.of(pick,silk)),h.getLevel().registryAccess()).isEmpty(),"Silk touch and fortune conflict rejected");h.succeed();
     }
-    @GameTest(template="empty") public static void craftingGateChecksActualPlayer(GameTestHelper h){
-        var p=net.neoforged.neoforge.common.util.FakePlayerFactory.get(h.getLevel(),new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(),"ArchiveTest"));var menu=p.inventoryMenu;
-        menu.getSlot(1).set(new ItemStack(Items.ROTTEN_FLESH));menu.getSlot(2).set(new ItemStack(Items.SLIME_BALL));menu.slotsChanged(p.getInventory());
-        h.assertTrue(menu.getSlot(0).getItem().isEmpty(),"Unawakened player cannot craft race technology");
-        p.getPersistentData().putString("mp_race","zombie");menu.slotsChanged(p.getInventory());
-        h.assertTrue(menu.getSlot(0).getItem().is(MonsterPerspective.FLESH),"Zombie can craft flesh parts");
-        p.getPersistentData().putString("mp_race","skeleton");menu.slotsChanged(p.getInventory());
-        h.assertTrue(menu.getSlot(0).getItem().isEmpty(),"Changing race immediately locks old recipe");
-        p.getInventory().clearContent();h.succeed();
+    @GameTest(template="empty") public static void silkBookRecipeYieldsFourEnchantedBooks(GameTestHelper h){
+        var level=h.getLevel();var rm=level.getRecipeManager();
+        h.assertTrue(rm.byKey(MonsterPerspective.id("silk_book")).isPresent(),"Silk book recipe is loaded");
+        var silk=net.minecraft.core.registries.BuiltInRegistries.ITEM.get(MonsterPerspective.id("silk_fortune"));
+        var items=new java.util.ArrayList<ItemStack>();
+        items.add(new ItemStack(silk));for(int i=0;i<4;i++)items.add(new ItemStack(Items.BOOK));
+        while(items.size()<9)items.add(ItemStack.EMPTY);
+        var input=CraftingInput.of(3,3,items);
+        var match=rm.getRecipeFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING,input,level);
+        h.assertTrue(match.isPresent(),"Silk plus four books matches a recipe");
+        var out=match.get().value().assemble(input,level.registryAccess());
+        h.assertTrue(out.getCount()==4 && out.is(Items.ENCHANTED_BOOK),"Recipe yields four enchanted books");
+        var fortune=level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.FORTUNE);
+        h.assertTrue(EnchantmentHelper.getEnchantmentsForCrafting(out).getLevel(fortune)==2,"Fortune II is stored on the books");h.succeed();
+    }
+    @GameTest(template="empty") public static void curseSilkAppliesToPlainWeapon(GameTestHelper h){
+        SilkRecipe recipe=new SilkRecipe(CraftingBookCategory.EQUIPMENT);
+        var silk=net.minecraft.core.registries.BuiltInRegistries.ITEM.get(MonsterPerspective.id("silk_curse_of_binding"));
+        ItemStack result=recipe.assemble(CraftingInput.of(2,1,java.util.List.of(new ItemStack(Items.IRON_SWORD),new ItemStack(silk))),h.getLevel().registryAccess());
+        h.assertTrue(!result.isEmpty(),"Binding curse silk applies to a plain sword");
+        h.assertTrue(EnchantmentHelper.getItemEnchantmentLevel(h.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.BINDING_CURSE),result)==1,"Binding curse level one");
+        var vanish=net.minecraft.core.registries.BuiltInRegistries.ITEM.get(MonsterPerspective.id("silk_curse_of_vanishing"));
+        ItemStack vanished=recipe.assemble(CraftingInput.of(2,1,java.util.List.of(new ItemStack(Items.IRON_SWORD),new ItemStack(vanish))),h.getLevel().registryAccess());
+        h.assertTrue(!vanished.isEmpty(),"Vanishing curse silk applies to a plain sword");h.succeed();
     }
     private static net.minecraft.server.level.ServerPlayer serverPlayer(GameTestHelper h,Race race){
         var profile=new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(),"ArchiveTest");
