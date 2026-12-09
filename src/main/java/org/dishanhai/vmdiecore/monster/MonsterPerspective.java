@@ -39,8 +39,6 @@ public final class MonsterPerspective {
     static { for(int i=0;i<WEAVES.length;i++){ int index=i; BOOKS.add(ITEMS.registerItem("enchanted_book_"+WEAVES[i], p->new RaceBook(p,index), new Item.Properties())); } }
     public static final DeferredHolder<RecipeSerializer<?>, SimpleCraftingRecipeSerializer<SilkRecipe>> SILK_RECIPE=
         RECIPES.register("silk_enchant", ()->new SimpleCraftingRecipeSerializer<>(SilkRecipe::new));
-    public static final DeferredHolder<RecipeSerializer<?>, SimpleCraftingRecipeSerializer<SilkBookRecipe>> SILK_BOOK=
-        RECIPES.register("silk_book", ()->new SimpleCraftingRecipeSerializer<>(SilkBookRecipe::new));
     public static final ModConfigSpec SPEC;
     public static final ModConfigSpec.BooleanValue RESELECT;
     public static final ModConfigSpec.IntValue CHANGE_COOLDOWN, BONE_COOLDOWN;

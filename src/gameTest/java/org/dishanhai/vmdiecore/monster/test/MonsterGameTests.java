@@ -108,21 +108,6 @@ public final class MonsterGameTests {
         pick.enchant(lookup.getOrThrow(Enchantments.SILK_TOUCH),1);
         h.assertTrue(recipe.assemble(CraftingInput.of(2,1,List.of(pick,silk)),h.getLevel().registryAccess()).isEmpty(),"Silk touch and fortune conflict rejected");h.succeed();
     }
-    @GameTest(template="empty") public static void silkBookRecipeYieldsFourEnchantedBooks(GameTestHelper h){
-        var level=h.getLevel();var rm=level.getRecipeManager();
-        h.assertTrue(rm.byKey(MonsterPerspective.id("silk_book")).isPresent(),"Silk book recipe is loaded");
-        var silk=net.minecraft.core.registries.BuiltInRegistries.ITEM.get(MonsterPerspective.id("silk_fortune"));
-        var items=new java.util.ArrayList<ItemStack>();
-        items.add(new ItemStack(silk));for(int i=0;i<4;i++)items.add(new ItemStack(Items.BOOK));
-        while(items.size()<9)items.add(ItemStack.EMPTY);
-        var input=CraftingInput.of(3,3,items);
-        var match=rm.getRecipeFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING,input,level);
-        h.assertTrue(match.isPresent(),"Silk plus four books matches a recipe");
-        var out=match.get().value().assemble(input,level.registryAccess());
-        h.assertTrue(out.getCount()==4 && out.is(Items.ENCHANTED_BOOK),"Recipe yields four enchanted books");
-        var fortune=level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.FORTUNE);
-        h.assertTrue(EnchantmentHelper.getEnchantmentsForCrafting(out).getLevel(fortune)==2,"Fortune II is stored on the books");h.succeed();
-    }
     @GameTest(template="empty") public static void curseSilkAppliesToPlainWeapon(GameTestHelper h){
         SilkRecipe recipe=new SilkRecipe(CraftingBookCategory.EQUIPMENT);
         var silk=net.minecraft.core.registries.BuiltInRegistries.ITEM.get(MonsterPerspective.id("silk_curse_of_binding"));
