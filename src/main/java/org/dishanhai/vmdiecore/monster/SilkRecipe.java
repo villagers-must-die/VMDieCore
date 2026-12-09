@@ -12,7 +12,6 @@ import net.minecraft.world.level.Level;
 
 public final class SilkRecipe extends CustomRecipe {
     public SilkRecipe(CraftingBookCategory c){super(c);}
-    private static final int[] LEVELS={2,2,1,3,3,4,3,3,1,1};
     static int weave(ItemStack s){
         var id=BuiltInRegistries.ITEM.getKey(s.getItem());
         for(int i=0;i<MonsterPerspective.WEAVES.length;i++)if(id.equals(MonsterPerspective.id("silk_"+MonsterPerspective.WEAVES[i])))return i;
@@ -32,10 +31,10 @@ public final class SilkRecipe extends CustomRecipe {
         // Curses may be woven onto any single item; regular weaves still obey the enchantment's own item rules.
         if(!curse && !enchant.value().canEnchant(target))return ItemStack.EMPTY;
         ItemEnchantments old=EnchantmentHelper.getEnchantmentsForCrafting(target);
-        if(old.getLevel(enchant)>=LEVELS[fabric])return ItemStack.EMPTY;
+        if(old.getLevel(enchant)>=MonsterPerspective.LEVELS[fabric])return ItemStack.EMPTY;
         for(var entry:old.keySet())if(!entry.equals(enchant) && !Enchantment.areCompatible(entry,enchant))return ItemStack.EMPTY;
         ItemStack result=target.copyWithCount(1);int index=fabric;
-        EnchantmentHelper.updateEnchantments(result,mutable->mutable.upgrade(enchant,LEVELS[index]));
+        EnchantmentHelper.updateEnchantments(result,mutable->mutable.upgrade(enchant,MonsterPerspective.LEVELS[index]));
         return result;
     }
     @Override public boolean matches(CraftingInput i,Level l){return !result(i,l.registryAccess()).isEmpty();}

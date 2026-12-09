@@ -19,8 +19,6 @@ import net.minecraft.world.level.Level;
  * that check while keeping the four-in four-out economy.
  */
 public final class SilkBookRecipe extends CustomRecipe {
-    private static final int[] LEVELS={2,2,1,3,3,4,3,3,1,1};
-
     public SilkBookRecipe(CraftingBookCategory category){super(category);}
 
     /** Weave index when the grid is exactly one cloth plus four single books, else -1. */
@@ -43,7 +41,7 @@ public final class SilkBookRecipe extends CustomRecipe {
         var enchant=registries.lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(
                 ResourceKey.create(Registries.ENCHANTMENT,ResourceLocation.withDefaultNamespace(MonsterPerspective.ENCHANTS[fabric])));
         ItemEnchantments.Mutable mutable=new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
-        mutable.set(enchant,LEVELS[fabric]);
+        mutable.set(enchant,MonsterPerspective.LEVELS[fabric]);
         ItemStack books=new ItemStack(Items.ENCHANTED_BOOK,4);
         books.set(DataComponents.STORED_ENCHANTMENTS,mutable.toImmutable());
         return books;

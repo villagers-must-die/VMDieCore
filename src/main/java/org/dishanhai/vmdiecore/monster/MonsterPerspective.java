@@ -31,7 +31,12 @@ public final class MonsterPerspective {
     public static final String[] WEAVES={"fortune","looting","silk_touch","sharpness","protection","feather_falling","fire_protection","unbreaking","curse_of_binding","curse_of_vanishing"};
     /** Enchantment ids applied by each weave, in the same order as {@link #WEAVES}. Curses differ from their item name. */
     public static final String[] ENCHANTS={"fortune","looting","silk_touch","sharpness","protection","feather_falling","fire_protection","unbreaking","binding_curse","vanishing_curse"};
+    /** Enchantment level each weave applies, in the same order as {@link #WEAVES}. */
+    public static final int[] LEVELS={2,2,1,3,3,4,3,3,1,1};
+    /** Stackable spellbooks: anvil-only versions of the woven cloths. */
+    public static final java.util.List<DeferredItem<RaceBook>> BOOKS=new java.util.ArrayList<>();
     static { for(String w:WEAVES) ITEMS.registerSimpleItem("silk_"+w); }
+    static { for(int i=0;i<WEAVES.length;i++){ int index=i; BOOKS.add(ITEMS.registerItem("enchanted_book_"+WEAVES[i], p->new RaceBook(p,index), new Item.Properties())); } }
     public static final DeferredHolder<RecipeSerializer<?>, SimpleCraftingRecipeSerializer<SilkRecipe>> SILK_RECIPE=
         RECIPES.register("silk_enchant", ()->new SimpleCraftingRecipeSerializer<>(SilkRecipe::new));
     public static final DeferredHolder<RecipeSerializer<?>, SimpleCraftingRecipeSerializer<SilkBookRecipe>> SILK_BOOK=
@@ -56,6 +61,7 @@ public final class MonsterPerspective {
         bus.addListener(Network::register);
         NeoForge.EVENT_BUS.register(new RaceEvents());
         NeoForge.EVENT_BUS.register(new TechEvents());
+        NeoForge.EVENT_BUS.register(new AnvilBookEvents());
         NeoForge.EVENT_BUS.register(new Commands());
         bus.addListener(Integration::setup);
     }

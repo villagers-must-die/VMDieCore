@@ -133,6 +133,28 @@ public final class MonsterGameTests {
         ItemStack vanished=recipe.assemble(CraftingInput.of(2,1,java.util.List.of(new ItemStack(Items.IRON_SWORD),new ItemStack(vanish))),h.getLevel().registryAccess());
         h.assertTrue(!vanished.isEmpty(),"Vanishing curse silk applies to a plain sword");h.succeed();
     }
+    @GameTest(template="empty") public static void anvilSpellbookEnchantsWeapon(GameTestHelper h){
+        var p=serverPlayer(h,Race.SKELETON);
+        var book=new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(MonsterPerspective.id("enchanted_book_sharpness")));
+        var sharp=p.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.SHARPNESS);
+        var plain=new net.neoforged.neoforge.event.AnvilUpdateEvent(new ItemStack(Items.IRON_SWORD),book,"",0L,p);
+        new AnvilBookEvents().anvil(plain);
+        h.assertTrue(!plain.getOutput().isEmpty(),"Anvil accepts a race spellbook");
+        h.assertTrue(EnchantmentHelper.getEnchantmentsForCrafting(plain.getOutput()).getLevel(sharp)==3,"Sharpness III applied");
+        h.assertTrue(plain.getMaterialCost()==1,"One spellbook is consumed");
+        ItemStack stacked=new ItemStack(Items.IRON_SWORD);
+        EnchantmentHelper.updateEnchantments(stacked,m->m.set(sharp,3));
+        var merged=new net.neoforged.neoforge.event.AnvilUpdateEvent(stacked,book,"",0L,p);
+        new AnvilBookEvents().anvil(merged);
+        h.assertTrue(EnchantmentHelper.getEnchantmentsForCrafting(merged.getOutput()).getLevel(sharp)==4,"Equal level bumps by one");h.succeed();
+    }
+    @GameTest(template="empty") public static void spellbookCannotEnchantByCrafting(GameTestHelper h){
+        SilkRecipe recipe=new SilkRecipe(CraftingBookCategory.EQUIPMENT);
+        var book=new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(MonsterPerspective.id("enchanted_book_fortune")));
+        var silk=new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(MonsterPerspective.id("silk_fortune")));
+        h.assertTrue(recipe.assemble(CraftingInput.of(2,1,java.util.List.of(book,silk)),h.getLevel().registryAccess()).isEmpty(),"A spellbook is not a crafting catalyst");
+        h.assertTrue(recipe.assemble(CraftingInput.of(2,1,java.util.List.of(silk,book)),h.getLevel().registryAccess()).isEmpty(),"A spellbook is not an enchantable target");h.succeed();
+    }
     private static net.minecraft.server.level.ServerPlayer serverPlayer(GameTestHelper h,Race race){
         var profile=new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(),"ArchiveTest");
         var p=new net.minecraft.server.level.ServerPlayer(h.getLevel().getServer(),h.getLevel(),profile,net.minecraft.server.level.ClientInformation.createDefault());
