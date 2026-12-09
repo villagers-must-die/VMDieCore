@@ -24,7 +24,7 @@ public final class TechItem extends Item {
     public static void data(ItemStack s,CompoundTag n){s.set(DataComponents.CUSTOM_DATA,CustomData.of(n));}
     @Override public InteractionResultHolder<ItemStack> use(Level level,Player user,InteractionHand hand){
         ItemStack s=user.getItemInHand(hand);
-        if(!Race.hasTech(user,Race.ENDERMAN)){RaceEvents.message(user,"monsterperspective.message.teleport_0");return InteractionResultHolder.fail(s);}
+        // Technology only gates crafting; using the crafted item is unrestricted.
         if(!(user instanceof ServerPlayer p))return InteractionResultHolder.success(s);
         if(p.getCooldowns().isOnCooldown(this))return InteractionResultHolder.fail(s);
         CompoundTag n=data(s);
@@ -69,7 +69,6 @@ public final class TechItem extends Item {
     }
     @Override public InteractionResult interactLivingEntity(ItemStack s,Player p,LivingEntity target,InteractionHand hand){
         if(!kind.equals("binding"))return InteractionResult.PASS;
-        if(!Race.hasTech(p,Race.ENDERMAN))return InteractionResult.FAIL;
         if(target==p)return InteractionResult.FAIL;
         if(!p.level().isClientSide){CompoundTag n=data(s);n.putUUID("target",target.getUUID());n.putString("target_name",target.getName().getString());data(s,n);RaceEvents.message(p,"monsterperspective.message.bound",target.getName());}
         return InteractionResult.sidedSuccess(p.level().isClientSide);

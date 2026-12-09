@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    { "item": "vmd:silk_fortune" },
+    { "item": "minecraft:book" },
+    { "item": "minecraft:book" },
+    { "item": "minecraft:book" },
+    { "item": "minecraft:book" }
+  ],
+  "result": {
+    "id": "minecraft:enchanted_book",
+    "count": 4,
+    "components": {
+      "minecraft:stored_enchantments": { "levels": { "minecraft:fortune": 2 } }
+    }
+  }
+}

@@ -222,13 +222,16 @@ public final class MonsterGameTests {
         new RaceEvents().tick(new net.neoforged.neoforge.event.tick.PlayerTickEvent.Post(p));h.assertTrue(p.isOnFire(),"Direct sunlight burns unprotected zombie");
         p.clearFire();p.setItemSlot(EquipmentSlot.HEAD,new ItemStack(Items.CARVED_PUMPKIN));new RaceEvents().tick(new net.neoforged.neoforge.event.tick.PlayerTickEvent.Post(p));h.assertTrue(!p.isOnFire(),"Any head equipment prevents sunlight ignition");h.succeed();
     }
-    @GameTest(template="empty") public static void nativeGolemPartGateUsesMaterial(GameTestHelper h){
-        if(!net.neoforged.fml.ModList.get().isLoaded("modulargolems")){h.succeed();return;}
-        var p=serverPlayer(h,Race.ZOMBIE);var menu=p.inventoryMenu;
-        var part=net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("modulargolems","humanoid_golem_body"));
-        menu.getSlot(1).set(new ItemStack(part));menu.getSlot(2).set(MonsterPerspective.FLESH.toStack());menu.slotsChanged(p.getInventory());
-        h.assertTrue(TechEvents.required(menu.getSlot(0).getItem())==Race.ZOMBIE,"Native part gets flesh material");
-        p.getPersistentData().putString("mp_race","skeleton");menu.slotsChanged(p.getInventory());h.assertTrue(menu.getSlot(0).getItem().isEmpty(),"Native material conversion respects race gate");h.succeed();
+    @GameTest(template="empty") public static void technologyRecipeTableIsScriptDriven(GameTestHelper h){
+        var id=net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("minecraft","bone");
+        h.assertTrue(org.dishanhai.vmdiecore.monster.TechRecipes.raceOf(id)==null,"Untouched recipe starts ungated");
+        org.dishanhai.vmdiecore.compat.kubejs.TechnologyBinding.addRecipe("zombie",id.toString());
+        h.assertTrue(org.dishanhai.vmdiecore.monster.TechRecipes.raceOf(id)==Race.ZOMBIE,"Script adds a recipe to a race");
+        h.assertTrue(org.dishanhai.vmdiecore.compat.kubejs.TechnologyBinding.getRecipes("zombie").contains(id.toString()),"Script can list the table");
+        h.assertTrue(org.dishanhai.vmdiecore.compat.kubejs.TechnologyBinding.removeRecipe("zombie",id.toString()),"Script removes a recipe");
+        h.assertTrue(org.dishanhai.vmdiecore.monster.TechRecipes.raceOf(id)==null,"Removed recipe is ungated again");
+        org.dishanhai.vmdiecore.compat.kubejs.TechnologyBinding.clearRecipes("zombie");
+        h.succeed();
     }
     private static Player modePlayer(GameTestHelper h,Race race,GameType mode){
         var p=h.makeMockPlayer(mode);mode.updatePlayerAbilities(p.getAbilities());

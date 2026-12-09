@@ -12,9 +12,8 @@ import net.neoforged.neoforge.registries.*;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
 public final class MonsterPerspective {
-    // Keep the released content namespace so existing saves, recipes and golems retain their IDs.
-    // VMDieCore owns registration and lifecycle; this is no longer a separate mod entry point.
-    public static final String ID="monsterperspective";
+    // All race content lives in the vmd namespace. VMDieCore owns registration and lifecycle.
+    public static final String ID="vmd";
     public static final DeferredRegister.Items ITEMS=DeferredRegister.createItems(ID);
     public static final DeferredRegister<RecipeSerializer<?>> RECIPES=DeferredRegister.create(Registries.RECIPE_SERIALIZER, ID);
     public static final DeferredRegister<CreativeModeTab> TABS=DeferredRegister.create(Registries.CREATIVE_MODE_TAB, ID);
@@ -27,7 +26,9 @@ public final class MonsterPerspective {
     public static final DeferredItem<TechItem> BOUND=ITEMS.registerItem("binding_pearl", p->new TechItem(p,"binding"), new Item.Properties().stacksTo(1));
     public static final DeferredItem<TechItem> INFINITE=ITEMS.registerItem("infinite_pearl", p->new TechItem(p,"infinite"), new Item.Properties().stacksTo(1));
     public static final DeferredItem<Item> VENOM=ITEMS.registerSimpleItem("venom_bottle");
-    public static final String[] WEAVES={"fortune","looting","silk_touch","sharpness","protection","feather_falling","fire_protection","unbreaking"};
+    /** Plain spider silk: the refund item handed back by the silk-enchantment recipe. */
+    public static final DeferredItem<Item> SPIDER_SILK=ITEMS.registerSimpleItem("spider_silk");
+    public static final String[] WEAVES={"fortune","looting","silk_touch","sharpness","protection","feather_falling","fire_protection","unbreaking","curse_of_binding","curse_of_vanishing"};
     static { for(String w:WEAVES) ITEMS.registerSimpleItem("silk_"+w); }
     public static final DeferredHolder<RecipeSerializer<?>, SimpleCraftingRecipeSerializer<SilkRecipe>> SILK_RECIPE=
         RECIPES.register("silk_enchant", ()->new SimpleCraftingRecipeSerializer<>(SilkRecipe::new));

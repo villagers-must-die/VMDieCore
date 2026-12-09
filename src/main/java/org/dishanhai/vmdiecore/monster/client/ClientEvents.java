@@ -25,7 +25,8 @@ public final class ClientEvents {
     }
     @SubscribeEvent public void tick(ClientTickEvent.Post e){
         var mc=Minecraft.getInstance();ClientState.tick();
-        while(ClientEntrypoint.ARCHIVE.consumeClick())if(mc.player!=null)mc.setScreen(new ArchiveScreen());
+        // Opening the archive is decided by the server: it needs operator rights (cheats) to be enabled.
+        while(ClientEntrypoint.ARCHIVE.consumeClick())if(mc.player!=null)net.neoforged.neoforge.network.PacketDistributor.sendToServer(new Network.Open());
     }
     @SubscribeEvent public void logout(ClientPlayerNetworkEvent.LoggingOut e){ClientState.clear();}
     @SubscribeEvent public void playerRender(RenderPlayerEvent.Pre e){

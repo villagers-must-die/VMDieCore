@@ -53,8 +53,7 @@ public final class Integration {
                 @Override public void curioTick(top.theillusivec4.curios.api.SlotContext context,ItemStack s){
                     if(context.entity() instanceof Player p && !p.level().isClientSide){
                         var a=p.getAttribute(Attributes.MOVEMENT_SPEED);var id=MonsterPerspective.id("soul_speed");
-                        if(a!=null && Race.hasTech(p,Race.SKELETON) && !a.hasModifier(id))a.addTransientModifier(new AttributeModifier(id,0.5,AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
-                        if(a!=null && !Race.hasTech(p,Race.SKELETON))a.removeModifier(id);
+                        if(a!=null && !a.hasModifier(id))a.addTransientModifier(new AttributeModifier(id,0.5,AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
                     }
                 }
                 @Override public void onUnequip(top.theillusivec4.curios.api.SlotContext context,ItemStack next,ItemStack prev){

@@ -1,32 +1,32 @@
 {
   "ingredients": {
-    "monsterperspective:flesh": {
-      "item": "monsterperspective:flesh_part"
+    "vmd:flesh": {
+      "item": "vmd:flesh_part"
     },
-    "monsterperspective:bone": {
-      "item": "monsterperspective:bone_part"
+    "vmd:bone": {
+      "item": "vmd:bone_part"
     }
   },
   "repairIngredients": {
-    "monsterperspective:flesh": {
-      "tag": "monsterperspective:meat"
+    "vmd:flesh": {
+      "tag": "vmd:meat"
     },
-    "monsterperspective:bone": {
+    "vmd:bone": {
       "item": "minecraft:bone"
     }
   },
   "partLimitation": {},
   "modifiers": {
-    "monsterperspective:flesh": {},
-    "monsterperspective:bone": {}
+    "vmd:flesh": {},
+    "vmd:bone": {}
   },
   "stats": {
-    "monsterperspective:flesh": {
+    "vmd:flesh": {
       "modulargolems:attack": 8.0,
       "modulargolems:max_health": 70.0,
       "modulargolems:regen": 2.0
     },
-    "monsterperspective:bone": {
+    "vmd:bone": {
       "modulargolems:attack": 12.0,
       "modulargolems:max_health": 50.0,
       "modulargolems:speed": 0.1

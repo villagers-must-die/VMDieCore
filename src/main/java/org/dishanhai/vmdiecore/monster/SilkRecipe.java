@@ -1,6 +1,7 @@
 package org.dishanhai.vmdiecore.monster;
 
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.NonNullList;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.*;
 import net.minecraft.resources.ResourceKey;
@@ -11,7 +12,7 @@ import net.minecraft.world.level.Level;
 
 public final class SilkRecipe extends CustomRecipe {
     public SilkRecipe(CraftingBookCategory c){super(c);}
-    private static final int[] LEVELS={2,2,1,3,3,4,3,3};
+    private static final int[] LEVELS={2,2,1,3,3,4,3,3,1,1};
     private static int weave(ItemStack s){
         var id=BuiltInRegistries.ITEM.getKey(s.getItem());
         for(int i=0;i<MonsterPerspective.WEAVES.length;i++)if(id.equals(MonsterPerspective.id("silk_"+MonsterPerspective.WEAVES[i])))return i;
@@ -36,6 +37,18 @@ public final class SilkRecipe extends CustomRecipe {
     }
     @Override public boolean matches(CraftingInput i,Level l){return !result(i,l.registryAccess()).isEmpty();}
     @Override public ItemStack assemble(CraftingInput i,HolderLookup.Provider p){return result(i,p);}
+    /**
+     * Weaving consumes the cloth but hands plain spider silk back in the same slot, one per execution,
+     * so the enchantment step stays repeatable without duplicating the woven cloth itself.
+     */
+    @Override public NonNullList<ItemStack> getRemainingItems(CraftingInput input){
+        NonNullList<ItemStack> remaining=NonNullList.withSize(input.size(),ItemStack.EMPTY);
+        for(int i=0;i<input.size();i++){
+            ItemStack s=input.getItem(i);
+            if(weave(s)>=0)remaining.set(i,new ItemStack(MonsterPerspective.SPIDER_SILK.get(),s.getCount()));
+        }
+        return remaining;
+    }
     @Override public boolean canCraftInDimensions(int w,int h){return w*h>=2;}
     @Override public RecipeSerializer<?> getSerializer(){return MonsterPerspective.SILK_RECIPE.get();}
 }
