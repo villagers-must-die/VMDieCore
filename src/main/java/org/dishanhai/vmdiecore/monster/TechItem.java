@@ -70,7 +70,15 @@ public final class TechItem extends Item {
     @Override public InteractionResult interactLivingEntity(ItemStack s,Player p,LivingEntity target,InteractionHand hand){
         if(!kind.equals("binding"))return InteractionResult.PASS;
         if(target==p)return InteractionResult.FAIL;
-        if(!p.level().isClientSide){CompoundTag n=data(s);n.putUUID("target",target.getUUID());n.putString("target_name",target.getName().getString());data(s,n);RaceEvents.message(p,"monsterperspective.message.bound",target.getName());}
+        // A binding is permanent: the pearl is never pointed at a second creature, so the bind
+        // flow (and its prompt) must not run again once a target is stored.
+        if(data(s).hasUUID("target"))return InteractionResult.sidedSuccess(p.level().isClientSide);
+        if(!p.level().isClientSide){
+            CompoundTag n=data(s);n.putUUID("target",target.getUUID());n.putString("target_name",target.getName().getString());data(s,n);
+            // The stack was mutated in place; push it so the client tooltip and cooldown state follow.
+            p.containerMenu.broadcastChanges();
+            RaceEvents.message(p,"monsterperspective.message.bound",target.getName());
+        }
         return InteractionResult.sidedSuccess(p.level().isClientSide);
     }
     public static boolean safe(ServerLevel l,LivingEntity e,Vec3 pos){
