@@ -1,4 +1,6 @@
 {
   "block.vmdiecore.dungeon_console": "Dungeon Console",
+  "entity.vmdiecore.grudge_spirit": "Grudge Spirit",
+  "item.vmdiecore.grudge_spirit_spawn_egg": "Grudge Spirit Spawn Egg",
   "itemGroup.vmdiecore": "Villager Must Die"
 }

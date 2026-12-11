@@ -257,6 +257,34 @@ public final class MonsterGameTests {
         p.interactOn(cow,net.minecraft.world.InteractionHand.MAIN_HAND);
         h.assertTrue(TechItem.data(p.getItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND)).getUUID("target").equals(pig.getUUID()),"Bound pearl cannot be retargeted");h.succeed();
     }
+    @GameTest(template="empty") public static void grudgeSpiritDragsItsKillerDown(GameTestHelper h){
+        var level=h.getLevel();var pos=h.absolutePos(new net.minecraft.core.BlockPos(2,2,2));
+        var spirit=(org.dishanhai.vmdiecore.entity.GrudgeSpirit)org.dishanhai.vmdiecore.registry.VMDRegistries.GRUDGE_SPIRIT.get().create(level);
+        var zombie=EntityType.ZOMBIE.create(level);
+        spirit.setPos(pos.getX()+0.5,pos.getY(),pos.getZ()+0.5);level.addFreshEntity(spirit);
+        zombie.setPos(pos.getX()+1.5,pos.getY(),pos.getZ()+0.5);level.addFreshEntity(zombie);
+        spirit.hurt(level.damageSources().mobAttack(zombie),1000.0F);
+        h.assertTrue(spirit.isDeadOrDying(),"Grudge spirit dies to the mob attack");
+        h.assertTrue(zombie.isDeadOrDying(),"Its killer is dragged down with it");h.succeed();
+    }
+    @GameTest(template="empty") public static void grudgeSpiritBlamesProjectileOwner(GameTestHelper h){
+        var level=h.getLevel();var pos=h.absolutePos(new net.minecraft.core.BlockPos(2,2,2));
+        var spirit=(org.dishanhai.vmdiecore.entity.GrudgeSpirit)org.dishanhai.vmdiecore.registry.VMDRegistries.GRUDGE_SPIRIT.get().create(level);
+        var skeleton=EntityType.SKELETON.create(level);var arrow=EntityType.ARROW.create(level);
+        spirit.setPos(pos.getX()+0.5,pos.getY(),pos.getZ()+0.5);level.addFreshEntity(spirit);
+        skeleton.setPos(pos.getX()+3.5,pos.getY(),pos.getZ()+0.5);level.addFreshEntity(skeleton);
+        spirit.hurt(level.damageSources().mobProjectile(arrow,skeleton),1000.0F);
+        h.assertTrue(skeleton.isDeadOrDying(),"Projectile owner is blamed, not the arrow");h.succeed();
+    }
+    @GameTest(template="empty") public static void grudgeSpiritSparesPlayers(GameTestHelper h){
+        var level=h.getLevel();var pos=h.absolutePos(new net.minecraft.core.BlockPos(2,2,2));
+        var p=serverPlayer(h,Race.ENDERMAN);
+        var spirit=(org.dishanhai.vmdiecore.entity.GrudgeSpirit)org.dishanhai.vmdiecore.registry.VMDRegistries.GRUDGE_SPIRIT.get().create(level);
+        spirit.setPos(pos.getX()+0.5,pos.getY(),pos.getZ()+0.5);level.addFreshEntity(spirit);
+        spirit.hurt(level.damageSources().playerAttack(p),1000.0F);
+        h.assertTrue(spirit.isDeadOrDying(),"Grudge spirit dies to the player");
+        h.assertTrue(p.isAlive(),"Player killers are never retaliated against");h.succeed();
+    }
     @GameTest(template="empty") public static void sunRespectsHelmet(GameTestHelper h){
         var p=player(h,Race.ZOMBIE);var pos=h.absolutePos(new net.minecraft.core.BlockPos(2,2,2));p.setPos(pos.getX(),pos.getY(),pos.getZ());p.tickCount=20;h.getLevel().setDayTime(6000);h.getLevel().setWeatherParameters(100,0,false,false);
         new RaceEvents().tick(new net.neoforged.neoforge.event.tick.PlayerTickEvent.Post(p));h.assertTrue(p.isOnFire(),"Direct sunlight burns unprotected zombie");

@@ -24,6 +24,8 @@ public class VMDieCore {
 
     public VMDieCore(IEventBus modEventBus, ModContainer modContainer) {
         VMDRegistries.register(modEventBus);
+        modEventBus.addListener((net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent e) ->
+                e.put(VMDRegistries.GRUDGE_SPIRIT.get(), org.dishanhai.vmdiecore.entity.GrudgeSpirit.createAttributes().build()));
         modContainer.registerConfig(ModConfig.Type.COMMON, VMDConfig.SPEC);
         IEventBus gameBus = NeoForge.EVENT_BUS;
         gameBus.addListener(OriginWorld::onPlayerLogin);
