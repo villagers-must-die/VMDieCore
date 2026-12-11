@@ -241,13 +241,17 @@ public final class MonsterGameTests {
     }
     @GameTest(template="empty") public static void bindingPearlLocksItsTarget(GameTestHelper h){
         var p=serverPlayer(h,Race.ENDERMAN);
+        // Creative mode is the path that used to lose the binding: Player#interactOn passes a copy.
+        p.getAbilities().instabuild=true;
         var pig=EntityType.PIG.create(h.getLevel());pig.setPos(p.position().add(2,0,0));h.getLevel().addFreshEntity(pig);
         var cow=EntityType.COW.create(h.getLevel());cow.setPos(p.position().add(-2,0,0));h.getLevel().addFreshEntity(cow);
-        var pearl=MonsterPerspective.BOUND.toStack();p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,pearl);
-        MonsterPerspective.BOUND.get().interactLivingEntity(pearl,p,pig,net.minecraft.world.InteractionHand.MAIN_HAND);
-        h.assertTrue(TechItem.data(pearl).hasUUID("target") && TechItem.data(pearl).getUUID("target").equals(pig.getUUID()),"Pearl binds to the first creature");
-        MonsterPerspective.BOUND.get().interactLivingEntity(pearl,p,cow,net.minecraft.world.InteractionHand.MAIN_HAND);
-        h.assertTrue(TechItem.data(pearl).getUUID("target").equals(pig.getUUID()),"Bound pearl cannot be retargeted");h.succeed();
+        p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,MonsterPerspective.BOUND.toStack());
+        p.interactOn(pig,net.minecraft.world.InteractionHand.MAIN_HAND);
+        var held=p.getItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND);
+        h.assertTrue(TechItem.data(held).hasUUID("target"),"Creative interaction stores the binding on the held stack");
+        h.assertTrue(TechItem.data(held).getUUID("target").equals(pig.getUUID()),"Pearl binds to the first creature");
+        p.interactOn(cow,net.minecraft.world.InteractionHand.MAIN_HAND);
+        h.assertTrue(TechItem.data(p.getItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND)).getUUID("target").equals(pig.getUUID()),"Bound pearl cannot be retargeted");h.succeed();
     }
     @GameTest(template="empty") public static void sunRespectsHelmet(GameTestHelper h){
         var p=player(h,Race.ZOMBIE);var pos=h.absolutePos(new net.minecraft.core.BlockPos(2,2,2));p.setPos(pos.getX(),pos.getY(),pos.getZ());p.tickCount=20;h.getLevel().setDayTime(6000);h.getLevel().setWeatherParameters(100,0,false,false);

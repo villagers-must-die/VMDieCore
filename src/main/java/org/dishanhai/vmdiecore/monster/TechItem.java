@@ -70,12 +70,16 @@ public final class TechItem extends Item {
     @Override public InteractionResult interactLivingEntity(ItemStack s,Player p,LivingEntity target,InteractionHand hand){
         if(!kind.equals("binding"))return InteractionResult.PASS;
         if(target==p)return InteractionResult.FAIL;
+        // Vanilla hands creative-mode interactions a throwaway copy of the stack
+        // (Player#interactOn swaps in itemstack1), so every read and write has to go
+        // through the stack the player is actually holding, never through the argument.
+        ItemStack held=p.getItemInHand(hand);
         // A binding is permanent: the pearl is never pointed at a second creature, so the bind
         // flow (and its prompt) must not run again once a target is stored.
-        if(data(s).hasUUID("target"))return InteractionResult.sidedSuccess(p.level().isClientSide);
+        if(data(held).hasUUID("target"))return InteractionResult.sidedSuccess(p.level().isClientSide);
         if(!p.level().isClientSide){
-            CompoundTag n=data(s);n.putUUID("target",target.getUUID());n.putString("target_name",target.getName().getString());data(s,n);
-            // The stack was mutated in place; push it so the client tooltip and cooldown state follow.
+            CompoundTag n=data(held);n.putUUID("target",target.getUUID());n.putString("target_name",target.getName().getString());data(held,n);
+            // The stack was mutated in place; push it so the client tooltip follows immediately.
             p.containerMenu.broadcastChanges();
             RaceEvents.message(p,"monsterperspective.message.bound",target.getName());
         }
