@@ -17,9 +17,7 @@ public final class MonsterPerspective {
     public static final DeferredRegister.Items ITEMS=DeferredRegister.createItems(ID);
     public static final DeferredRegister<RecipeSerializer<?>> RECIPES=DeferredRegister.create(Registries.RECIPE_SERIALIZER, ID);
     public static final DeferredRegister<CreativeModeTab> TABS=DeferredRegister.create(Registries.CREATIVE_MODE_TAB, ID);
-    public static final DeferredItem<Item> FLESH=ITEMS.registerSimpleItem("flesh_part");
     public static final DeferredItem<Item> BONE=ITEMS.registerSimpleItem("bone_part");
-    public static final DeferredItem<Item> SOUL_GLASS=ITEMS.registerSimpleItem("soul_glass");
     public static final DeferredItem<Item> SOUL_BOTTLE=ITEMS.registerSimpleItem("soul_bottle", new Item.Properties().stacksTo(16));
     public static final DeferredItem<Item> FULL_SOUL=ITEMS.registerSimpleItem("filled_soul_bottle", new Item.Properties().stacksTo(1));
     public static final DeferredItem<TechItem> SCROLL=ITEMS.registerItem("teleport_scroll", p->new TechItem(p, "scroll"), new Item.Properties().stacksTo(1));

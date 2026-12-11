@@ -1,7 +1,7 @@
 {
   "ingredients": {
     "vmd:flesh": {
-      "item": "vmd:flesh_part"
+      "tag": "vmd:meat"
     },
     "vmd:bone": {
       "item": "vmd:bone_part"

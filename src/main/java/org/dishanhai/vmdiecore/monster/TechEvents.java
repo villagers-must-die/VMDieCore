@@ -36,6 +36,8 @@ public final class TechEvents {
         if(stack.is(Items.GLASS_BOTTLE)){
             if(!p.level().isClientSide && !p.getCooldowns().isOnCooldown(Items.GLASS_BOTTLE)){
                 stack.shrink(1);RaceEvents.give(p,MonsterPerspective.VENOM.toStack());p.getCooldowns().addCooldown(Items.GLASS_BOTTLE,10);
+                p.level().playSound(null,p.blockPosition(),net.minecraft.sounds.SoundEvents.GENERIC_DRINK,
+                        net.minecraft.sounds.SoundSource.PLAYERS,1.0F,1.0F);
             }
             e.setCanceled(true);e.setCancellationResult(InteractionResult.SUCCESS);
         }else if(e.getHand()==InteractionHand.OFF_HAND && isKnife(stack)){

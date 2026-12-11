@@ -40,7 +40,6 @@ public final class ClientEvents {
         if(p.tickCount%5!=0)return;
         var movement=p.getDeltaMovement();
         if(movement.horizontalDistanceSqr()<1.0E-5D)return;
-        if(!p.getBlockStateOn().is(net.minecraft.tags.BlockTags.SOUL_SPEED_BLOCKS))return;
         if(!Integration.hasSoulCharm(p))return;
         var random=p.getRandom();double width=p.getBbWidth();
         level.addParticle(net.minecraft.core.particles.ParticleTypes.SOUL,

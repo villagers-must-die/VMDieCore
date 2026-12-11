@@ -20,7 +20,9 @@ public final class MonsterGameTests {
     @GameTest(template="empty") public static void migrationKeepsReleasedRegistryAndPlayerData(GameTestHelper h){
         h.assertTrue(net.neoforged.fml.ModList.get().isLoaded("vmdiecore"),"Core must own the migrated module");
         h.assertTrue(!net.neoforged.fml.ModList.get().isLoaded("monsterperspective"),"Standalone mod must not be loaded alongside core");
-        h.assertTrue(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(MonsterPerspective.FLESH.get()).equals(MonsterPerspective.id("flesh_part")),"Released item namespace retained");
+        h.assertTrue(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(MonsterPerspective.BONE.get()).equals(MonsterPerspective.id("bone_part")),"Released item namespace retained");
+        h.assertTrue(!net.minecraft.core.registries.BuiltInRegistries.ITEM.containsKey(MonsterPerspective.id("flesh_part")),"Flesh part is no longer registered");
+        h.assertTrue(!net.minecraft.core.registries.BuiltInRegistries.ITEM.containsKey(MonsterPerspective.id("soul_glass")),"Soul glass is no longer registered");
         h.assertTrue(Network.Sync.TYPE.id().getNamespace().equals("vmd"),"Payload namespace follows the vmd resources");
         var original=serverPlayer(h,Race.SKELETON);original.getPersistentData().putLong("mp_change_after",12345);
         var clone=serverPlayer(h,Race.ZOMBIE);
@@ -30,16 +32,16 @@ public final class MonsterGameTests {
         h.assertTrue(clone.getPersistentData().getLong("mp_change_after")==12345,"Legacy reselection cooldown retained");h.succeed();
     }
     @GameTest(template="empty") public static void coreStackingRoundTripsMigratedTechnology(GameTestHelper h){
-        var id=MonsterPerspective.id("flesh_part");
+        var id=MonsterPerspective.id("bone_part");
         org.dishanhai.vmdiecore.item.StackLimits.setLimit(id,512);
         try{
-            var stack=MonsterPerspective.FLESH.toStack(300);
+            var stack=MonsterPerspective.BONE.toStack(300);
             h.assertTrue(stack.getMaxStackSize()==512,"Core stacking applies to migrated technology");
             var encoded=stack.save(h.getLevel().registryAccess());
             var decoded=ItemStack.parse(h.getLevel().registryAccess(),encoded).orElseThrow();
-            h.assertTrue(decoded.is(MonsterPerspective.FLESH) && decoded.getCount()==300,"Large legacy-namespace technology stack saves and loads");
+            h.assertTrue(decoded.is(MonsterPerspective.BONE) && decoded.getCount()==300,"Large legacy-namespace technology stack saves and loads");
             var p=serverPlayer(h,Race.ZOMBIE);p.getInventory().add(decoded);
-            h.assertTrue(p.getInventory().countItem(MonsterPerspective.FLESH.get())==300,"Inventory accepts the entire enlarged technology stack");
+            h.assertTrue(p.getInventory().countItem(MonsterPerspective.BONE.get())==300,"Inventory accepts the entire enlarged technology stack");
         }finally{org.dishanhai.vmdiecore.item.StackLimits.setLimit(id,64);}
         h.succeed();
     }
@@ -218,7 +220,7 @@ public final class MonsterGameTests {
             var config=type.getMethod("get").invoke(null);
             var ingredient=type.getMethod("getCraftIngredient",net.minecraft.resources.ResourceLocation.class);
             h.assertTrue(((Ingredient)ingredient.invoke(config,MonsterPerspective.id("bone"))).test(MonsterPerspective.BONE.toStack()),"Soul bone ingredient must load through core's resource namespace");
-            h.assertTrue(((Ingredient)ingredient.invoke(config,MonsterPerspective.id("flesh"))).test(MonsterPerspective.FLESH.toStack()),"Flesh ingredient must load through core's resource namespace");
+            h.assertTrue(((Ingredient)ingredient.invoke(config,MonsterPerspective.id("flesh"))).test(new ItemStack(Items.BEEF)),"Flesh material now resolves through the meat tag");
         }catch(ReflectiveOperationException ex){throw new RuntimeException(ex);}
         h.succeed();
     }
