@@ -2,5 +2,11 @@
   "parent": "minecraft:item/generated",
   "textures": {
     "layer0": "vmd:item/binding_pearl"
-  }
+  },
+  "overrides": [
+    {
+      "predicate": { "vmd:bound": 1 },
+      "model": "vmd:item/binding_pearl_bound"
+    }
+  ]
 }

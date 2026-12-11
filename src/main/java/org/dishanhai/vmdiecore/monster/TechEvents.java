@@ -56,7 +56,10 @@ public final class TechEvents {
         if(!(victim instanceof Villager || victim instanceof AbstractIllager || victim instanceof Pig || victim instanceof Cow || victim instanceof Sheep))return;
         for(int i=0;i<p.getInventory().getContainerSize();i++){
             ItemStack s=p.getInventory().getItem(i);if(s.is(MonsterPerspective.SOUL_BOTTLE)){
-                s.shrink(1);RaceEvents.give(p,MonsterPerspective.FULL_SOUL.toStack());RaceEvents.message(p,"monsterperspective.message.tech_1");break;
+                s.shrink(1);RaceEvents.give(p,MonsterPerspective.FULL_SOUL.toStack());RaceEvents.message(p,"monsterperspective.message.tech_1");
+                p.level().playSound(null,victim.blockPosition(),net.minecraft.sounds.SoundEvents.SCULK_SHRIEKER_BREAK,
+                        net.minecraft.sounds.SoundSource.BLOCKS,1.0F,1.0F);
+                break;
             }
         }
     }

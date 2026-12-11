@@ -31,6 +31,8 @@ public final class TechItem extends Item {
         if(kind.equals("scroll")){
             if(!n.contains("dimension")){
                 n.putString("dimension",p.level().dimension().location().toString());n.putDouble("x",p.getX());n.putDouble("y",p.getY());n.putDouble("z",p.getZ());n.putFloat("yaw",p.getYRot());n.putFloat("pitch",p.getXRot());data(s,n);
+                p.level().playSound(null,p.blockPosition(),net.minecraft.sounds.SoundEvents.ENCHANTMENT_TABLE_USE,
+                        net.minecraft.sounds.SoundSource.PLAYERS,1.0F,1.0F);
                 RaceEvents.message(p,"monsterperspective.message.teleport_1");
             }else{
                 ResourceLocation id=ResourceLocation.tryParse(n.getString("dimension"));
@@ -81,6 +83,8 @@ public final class TechItem extends Item {
             CompoundTag n=data(held);n.putUUID("target",target.getUUID());n.putString("target_name",target.getName().getString());data(held,n);
             // The stack was mutated in place; push it so the client tooltip follows immediately.
             p.containerMenu.broadcastChanges();
+            p.level().playSound(null,p.blockPosition(),net.minecraft.sounds.SoundEvents.ENCHANTMENT_TABLE_USE,
+                    net.minecraft.sounds.SoundSource.PLAYERS,1.0F,1.0F);
             RaceEvents.message(p,"monsterperspective.message.bound",target.getName());
         }
         return InteractionResult.sidedSuccess(p.level().isClientSide);
