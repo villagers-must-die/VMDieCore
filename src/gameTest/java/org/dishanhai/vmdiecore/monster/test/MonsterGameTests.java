@@ -199,7 +199,9 @@ public final class MonsterGameTests {
         double base=p.getAttributeValue(Attributes.MOVEMENT_SPEED);
         inventory.setEquippedCurio("charm",0,MonsterPerspective.FULL_SOUL.toStack());curioPlayerTick(p);
         h.assertTrue(Math.abs(p.getAttributeValue(Attributes.MOVEMENT_SPEED)-base*1.5)<0.00001,"Curios applies the registered soul speed modifier");
+        h.assertTrue(Integration.hasSoulCharm(p),"Worn soul bottle is detected for the soul speed particles");
         inventory.setEquippedCurio("charm",0,ItemStack.EMPTY);curioPlayerTick(p);
+        h.assertTrue(!Integration.hasSoulCharm(p),"Empty charm slot stops the particle source");
         h.assertTrue(Math.abs(p.getAttributeValue(Attributes.MOVEMENT_SPEED)-base)<0.00001,"Unequipping removes the speed modifier");h.succeed();
     }
     private static void curioPlayerTick(net.minecraft.server.level.ServerPlayer p){

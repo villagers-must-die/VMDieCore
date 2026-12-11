@@ -27,6 +27,27 @@ public final class ClientEvents {
         var mc=Minecraft.getInstance();ClientState.tick();
         // Opening the archive is decided by the server: it needs operator rights (cheats) to be enabled.
         while(ClientEntrypoint.ARCHIVE.consumeClick())if(mc.player!=null)net.neoforged.neoforge.network.PacketDistributor.sendToServer(new Network.Open());
+        soulSpeedParticles(mc);
+    }
+    /**
+     * Mirrors the vanilla soul speed enchantment visuals: while the soul charm is worn, moving on a
+     * soul-speed block emits one SOUL mote every five ticks, just above the feet and drifting opposite
+     * to the walk direction.
+     */
+    private static void soulSpeedParticles(Minecraft mc){
+        var p=mc.player;var level=mc.level;
+        if(p==null || level==null || p.isSpectator() || p.getAbilities().flying || !p.onGround())return;
+        if(p.tickCount%5!=0)return;
+        var movement=p.getDeltaMovement();
+        if(movement.horizontalDistanceSqr()<1.0E-5D)return;
+        if(!p.getBlockStateOn().is(net.minecraft.tags.BlockTags.SOUL_SPEED_BLOCKS))return;
+        if(!Integration.hasSoulCharm(p))return;
+        var random=p.getRandom();double width=p.getBbWidth();
+        level.addParticle(net.minecraft.core.particles.ParticleTypes.SOUL,
+            p.getX()+(random.nextDouble()-0.5D)*width,
+            p.getY()+0.1D,
+            p.getZ()+(random.nextDouble()-0.5D)*width,
+            -movement.x*0.2D,0.1D,-movement.z*0.2D);
     }
     @SubscribeEvent public void logout(ClientPlayerNetworkEvent.LoggingOut e){ClientState.clear();}
     @SubscribeEvent public void playerRender(RenderPlayerEvent.Pre e){

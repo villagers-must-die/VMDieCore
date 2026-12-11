@@ -17,6 +17,10 @@ public final class Integration {
     }
     public static Race materialTech(ItemStack s){return ModList.get().isLoaded("modulargolems")?GolemsBridge.materialTech(s):null;}
     public static boolean tryRevive(LivingDeathEvent e){return ModList.get().isLoaded("modulargolems") && GolemsBridge.revive(e);}
+    /** True when the filled soul bottle is worn in any curio slot; drives the soul-speed particles. */
+    public static boolean hasSoulCharm(Player p){
+        return ModList.get().isLoaded("curios") && CuriosBridge.equipped(p);
+    }
 
     private static final class GolemsBridge {
         static Race materialTech(ItemStack s){
@@ -48,6 +52,14 @@ public final class Integration {
         }
     }
     public static final class CuriosBridge {
+        static boolean equipped(Player p){
+            return top.theillusivec4.curios.api.CuriosApi.getCuriosInventory(p).map(inv->{
+                var handler=inv.getEquippedCurios();
+                for(int i=0;i<handler.getSlots();i++)
+                    if(handler.getStackInSlot(i).is(MonsterPerspective.FULL_SOUL.get()))return true;
+                return false;
+            }).orElse(false);
+        }
         static void register(){
             top.theillusivec4.curios.api.CuriosApi.registerCurio(MonsterPerspective.FULL_SOUL.get(),new top.theillusivec4.curios.api.type.capability.ICurioItem(){
                 @Override public void curioTick(top.theillusivec4.curios.api.SlotContext context,ItemStack s){
