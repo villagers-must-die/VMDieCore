@@ -333,6 +333,14 @@ public final class MonsterGameTests {
         h.assertTrue(!golem.isDeadOrDying(),"Bone parts revive the mixed golem");
         h.assertTrue(zombie.isDeadOrDying(),"Cursed parts still punish the killer even when revived");h.succeed();
     }
+    @GameTest(template="empty") public static void golemDoesNotRefundMaterials(GameTestHelper h){
+        if(!net.neoforged.fml.ModList.get().isLoaded("modulargolems")){h.succeed();return;}
+        var level=h.getLevel();var owner=serverPlayer(h,Race.ZOMBIE);
+        var golem=golem(h,"flesh",owner);
+        golem.hurt(level.damageSources().genericKill(),100000.0F);
+        var items=level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,golem.getBoundingBox().inflate(4));
+        h.assertTrue(items.isEmpty(),"Dead golem no longer refunds its part materials");h.succeed();
+    }
     @GameTest(template="empty") public static void golemSoundsFollowMaterial(GameTestHelper h){
         if(!net.neoforged.fml.ModList.get().isLoaded("modulargolems")){h.succeed();return;}
         var owner=serverPlayer(h,Race.ZOMBIE);

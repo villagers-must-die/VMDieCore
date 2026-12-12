@@ -11,7 +11,8 @@
     "GolemHurtSoundMixin",
     "GolemStepSoundMixin",
     "MetalGolemSoundMixin",
-    "HumanoidGolemSoundMixin"
+    "HumanoidGolemSoundMixin",
+    "GolemDeathLootMixin"
   ],
   "injectors": {
     "defaultRequire": 1
