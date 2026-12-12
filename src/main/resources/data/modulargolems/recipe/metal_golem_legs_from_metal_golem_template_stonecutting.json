@@ -1,0 +1,11 @@
+{
+  "neoforge:conditions": [{ "type": "neoforge:false" }],
+  "type": "minecraft:stonecutting",
+  "ingredient": {
+    "item": "modulargolems:metal_golem_template"
+  },
+  "result": {
+    "count": 1,
+    "id": "modulargolems:metal_golem_legs"
+  }
+}

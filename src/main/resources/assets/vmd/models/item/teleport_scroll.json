@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "vmd:item/teleport_scroll"
+  },
+  "overrides": [
+    {
+      "predicate": { "vmd:marked": 1 },
+      "model": "vmd:item/teleport_scroll_bound"
+    }
+  ]
+}

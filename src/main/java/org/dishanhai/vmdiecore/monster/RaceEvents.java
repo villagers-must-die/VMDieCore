@@ -46,6 +46,12 @@ public final class RaceEvents {
         return true;
     }
     public static void message(Player p,String key,Object... args){p.displayClientMessage(Component.translatable(key,args),true);}
+    /** Race editing is operator-only: cheats enabled in single-player, permission level 2 elsewhere. */
+    public static boolean mayEditRace(ServerPlayer p){return p.hasPermissions(2);}
+    public static void requestOpen(ServerPlayer p){
+        if(!mayEditRace(p)){message(p,"monsterperspective.message.no_permission");return;}
+        PacketDistributor.sendToPlayer(p,Network.packet(p,true));
+    }
     private static void modifier(Player p,net.minecraft.core.Holder<Attribute> attribute,String key,double amount,AttributeModifier.Operation op){
         AttributeInstance a=p.getAttribute(attribute); if(a==null)return;
         var id=MonsterPerspective.id(key); a.removeModifier(id);
@@ -61,7 +67,7 @@ public final class RaceEvents {
         if(e.getEntity() instanceof ServerPlayer p){
             applyAttributes(p);p.refreshDimensions();
             for(ServerPlayer other:p.getServer().getPlayerList().getPlayers())PacketDistributor.sendToPlayer(p,Network.packet(other,false));
-            Network.sync(p);if(Race.of(p)==null)PacketDistributor.sendToPlayer(p,Network.packet(p,true));
+            Network.sync(p);if(Race.of(p)==null && mayEditRace(p))PacketDistributor.sendToPlayer(p,Network.packet(p,true));
         }
     }
     @SubscribeEvent public void track(PlayerEvent.StartTracking e){if(e.getEntity() instanceof ServerPlayer p && e.getTarget() instanceof ServerPlayer t)PacketDistributor.sendToPlayer(p,Network.packet(t,false));}

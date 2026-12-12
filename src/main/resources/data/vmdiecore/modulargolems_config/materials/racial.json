@@ -1,35 +1,73 @@
 {
   "ingredients": {
-    "monsterperspective:flesh": {
-      "item": "monsterperspective:flesh_part"
+    "vmd:flesh": {
+      "tag": "vmd:meat"
     },
-    "monsterperspective:bone": {
-      "item": "monsterperspective:bone_part"
+    "vmd:bone": {
+      "item": "vmd:bone_part"
+    },
+    "vmd:cursed": {
+      "item": "vmd:filled_soul_bottle"
     }
   },
   "repairIngredients": {
-    "monsterperspective:flesh": {
-      "tag": "monsterperspective:meat"
+    "vmd:flesh": {
+      "tag": "vmd:meat"
     },
-    "monsterperspective:bone": {
+    "vmd:bone": {
       "item": "minecraft:bone"
+    },
+    "vmd:cursed": {
+      "item": "vmd:soul_bottle"
     }
   },
-  "partLimitation": {},
+  "partLimitation": {
+    "vmd:flesh": [
+      "modulargolems:metal_golem_body",
+      "modulargolems:metal_golem_arm",
+      "modulargolems:metal_golem_legs",
+      "modulargolems:humanoid_golem_body",
+      "modulargolems:humanoid_golem_arms",
+      "modulargolems:humanoid_golem_legs"
+    ],
+    "vmd:bone": [
+      "modulargolems:metal_golem_body",
+      "modulargolems:metal_golem_arm",
+      "modulargolems:metal_golem_legs",
+      "modulargolems:humanoid_golem_body",
+      "modulargolems:humanoid_golem_arms",
+      "modulargolems:humanoid_golem_legs"
+    ],
+    "vmd:cursed": [
+      "modulargolems:metal_golem_body",
+      "modulargolems:metal_golem_arm",
+      "modulargolems:metal_golem_legs",
+      "modulargolems:humanoid_golem_body",
+      "modulargolems:humanoid_golem_arms",
+      "modulargolems:humanoid_golem_legs"
+    ]
+  },
   "modifiers": {
-    "monsterperspective:flesh": {},
-    "monsterperspective:bone": {}
+    "vmd:flesh": {},
+    "vmd:bone": {},
+    "vmd:cursed": {}
   },
   "stats": {
-    "monsterperspective:flesh": {
+    "vmd:flesh": {
       "modulargolems:attack": 8.0,
       "modulargolems:max_health": 70.0,
       "modulargolems:regen": 2.0
     },
-    "monsterperspective:bone": {
+    "vmd:bone": {
       "modulargolems:attack": 12.0,
       "modulargolems:max_health": 50.0,
       "modulargolems:speed": 0.1
+    },
+    "vmd:cursed": {
+      "modulargolems:attack": 5.0,
+      "modulargolems:max_health": 20.0,
+      "modulargolems:regen": 4.0,
+      "modulargolems:weight": -0.4
     }
   }
 }

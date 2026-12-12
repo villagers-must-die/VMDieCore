@@ -20,8 +20,10 @@ public final class MonsterGameTests {
     @GameTest(template="empty") public static void migrationKeepsReleasedRegistryAndPlayerData(GameTestHelper h){
         h.assertTrue(net.neoforged.fml.ModList.get().isLoaded("vmdiecore"),"Core must own the migrated module");
         h.assertTrue(!net.neoforged.fml.ModList.get().isLoaded("monsterperspective"),"Standalone mod must not be loaded alongside core");
-        h.assertTrue(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(MonsterPerspective.FLESH.get()).equals(MonsterPerspective.id("flesh_part")),"Released item namespace retained");
-        h.assertTrue(Network.Sync.TYPE.id().getNamespace().equals("monsterperspective"),"Released payload namespace retained");
+        h.assertTrue(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(MonsterPerspective.BONE.get()).equals(MonsterPerspective.id("bone_part")),"Released item namespace retained");
+        h.assertTrue(!net.minecraft.core.registries.BuiltInRegistries.ITEM.containsKey(MonsterPerspective.id("flesh_part")),"Flesh part is no longer registered");
+        h.assertTrue(!net.minecraft.core.registries.BuiltInRegistries.ITEM.containsKey(MonsterPerspective.id("soul_glass")),"Soul glass is no longer registered");
+        h.assertTrue(Network.Sync.TYPE.id().getNamespace().equals("vmd"),"Payload namespace follows the vmd resources");
         var original=serverPlayer(h,Race.SKELETON);original.getPersistentData().putLong("mp_change_after",12345);
         var clone=serverPlayer(h,Race.ZOMBIE);
         new RaceEvents().clone(new net.neoforged.neoforge.event.entity.player.PlayerEvent.Clone(clone,original,true));
@@ -30,16 +32,16 @@ public final class MonsterGameTests {
         h.assertTrue(clone.getPersistentData().getLong("mp_change_after")==12345,"Legacy reselection cooldown retained");h.succeed();
     }
     @GameTest(template="empty") public static void coreStackingRoundTripsMigratedTechnology(GameTestHelper h){
-        var id=MonsterPerspective.id("flesh_part");
+        var id=MonsterPerspective.id("bone_part");
         org.dishanhai.vmdiecore.item.StackLimits.setLimit(id,512);
         try{
-            var stack=MonsterPerspective.FLESH.toStack(300);
+            var stack=MonsterPerspective.BONE.toStack(300);
             h.assertTrue(stack.getMaxStackSize()==512,"Core stacking applies to migrated technology");
             var encoded=stack.save(h.getLevel().registryAccess());
             var decoded=ItemStack.parse(h.getLevel().registryAccess(),encoded).orElseThrow();
-            h.assertTrue(decoded.is(MonsterPerspective.FLESH) && decoded.getCount()==300,"Large legacy-namespace technology stack saves and loads");
+            h.assertTrue(decoded.is(MonsterPerspective.BONE) && decoded.getCount()==300,"Large legacy-namespace technology stack saves and loads");
             var p=serverPlayer(h,Race.ZOMBIE);p.getInventory().add(decoded);
-            h.assertTrue(p.getInventory().countItem(MonsterPerspective.FLESH.get())==300,"Inventory accepts the entire enlarged technology stack");
+            h.assertTrue(p.getInventory().countItem(MonsterPerspective.BONE.get())==300,"Inventory accepts the entire enlarged technology stack");
         }finally{org.dishanhai.vmdiecore.item.StackLimits.setLimit(id,64);}
         h.succeed();
     }
@@ -108,15 +110,37 @@ public final class MonsterGameTests {
         pick.enchant(lookup.getOrThrow(Enchantments.SILK_TOUCH),1);
         h.assertTrue(recipe.assemble(CraftingInput.of(2,1,List.of(pick,silk)),h.getLevel().registryAccess()).isEmpty(),"Silk touch and fortune conflict rejected");h.succeed();
     }
-    @GameTest(template="empty") public static void craftingGateChecksActualPlayer(GameTestHelper h){
-        var p=net.neoforged.neoforge.common.util.FakePlayerFactory.get(h.getLevel(),new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(),"ArchiveTest"));var menu=p.inventoryMenu;
-        menu.getSlot(1).set(new ItemStack(Items.ROTTEN_FLESH));menu.getSlot(2).set(new ItemStack(Items.SLIME_BALL));menu.slotsChanged(p.getInventory());
-        h.assertTrue(menu.getSlot(0).getItem().isEmpty(),"Unawakened player cannot craft race technology");
-        p.getPersistentData().putString("mp_race","zombie");menu.slotsChanged(p.getInventory());
-        h.assertTrue(menu.getSlot(0).getItem().is(MonsterPerspective.FLESH),"Zombie can craft flesh parts");
-        p.getPersistentData().putString("mp_race","skeleton");menu.slotsChanged(p.getInventory());
-        h.assertTrue(menu.getSlot(0).getItem().isEmpty(),"Changing race immediately locks old recipe");
-        p.getInventory().clearContent();h.succeed();
+    @GameTest(template="empty") public static void curseSilkAppliesToPlainWeapon(GameTestHelper h){
+        SilkRecipe recipe=new SilkRecipe(CraftingBookCategory.EQUIPMENT);
+        var silk=net.minecraft.core.registries.BuiltInRegistries.ITEM.get(MonsterPerspective.id("silk_curse_of_binding"));
+        ItemStack result=recipe.assemble(CraftingInput.of(2,1,java.util.List.of(new ItemStack(Items.IRON_SWORD),new ItemStack(silk))),h.getLevel().registryAccess());
+        h.assertTrue(!result.isEmpty(),"Binding curse silk applies to a plain sword");
+        h.assertTrue(EnchantmentHelper.getItemEnchantmentLevel(h.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.BINDING_CURSE),result)==1,"Binding curse level one");
+        var vanish=net.minecraft.core.registries.BuiltInRegistries.ITEM.get(MonsterPerspective.id("silk_curse_of_vanishing"));
+        ItemStack vanished=recipe.assemble(CraftingInput.of(2,1,java.util.List.of(new ItemStack(Items.IRON_SWORD),new ItemStack(vanish))),h.getLevel().registryAccess());
+        h.assertTrue(!vanished.isEmpty(),"Vanishing curse silk applies to a plain sword");h.succeed();
+    }
+    @GameTest(template="empty") public static void anvilSpellbookEnchantsWeapon(GameTestHelper h){
+        var p=serverPlayer(h,Race.SKELETON);
+        var book=new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(MonsterPerspective.id("enchanted_book_sharpness")));
+        var sharp=p.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.SHARPNESS);
+        var plain=new net.neoforged.neoforge.event.AnvilUpdateEvent(new ItemStack(Items.IRON_SWORD),book,"",0L,p);
+        new AnvilBookEvents().anvil(plain);
+        h.assertTrue(!plain.getOutput().isEmpty(),"Anvil accepts a race spellbook");
+        h.assertTrue(EnchantmentHelper.getEnchantmentsForCrafting(plain.getOutput()).getLevel(sharp)==3,"Sharpness III applied");
+        h.assertTrue(plain.getMaterialCost()==1,"One spellbook is consumed");
+        ItemStack stacked=new ItemStack(Items.IRON_SWORD);
+        EnchantmentHelper.updateEnchantments(stacked,m->m.set(sharp,3));
+        var merged=new net.neoforged.neoforge.event.AnvilUpdateEvent(stacked,book,"",0L,p);
+        new AnvilBookEvents().anvil(merged);
+        h.assertTrue(EnchantmentHelper.getEnchantmentsForCrafting(merged.getOutput()).getLevel(sharp)==4,"Equal level bumps by one");h.succeed();
+    }
+    @GameTest(template="empty") public static void spellbookCannotEnchantByCrafting(GameTestHelper h){
+        SilkRecipe recipe=new SilkRecipe(CraftingBookCategory.EQUIPMENT);
+        var book=new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(MonsterPerspective.id("enchanted_book_fortune")));
+        var silk=new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(MonsterPerspective.id("silk_fortune")));
+        h.assertTrue(recipe.assemble(CraftingInput.of(2,1,java.util.List.of(book,silk)),h.getLevel().registryAccess()).isEmpty(),"A spellbook is not a crafting catalyst");
+        h.assertTrue(recipe.assemble(CraftingInput.of(2,1,java.util.List.of(silk,book)),h.getLevel().registryAccess()).isEmpty(),"A spellbook is not an enchantable target");h.succeed();
     }
     private static net.minecraft.server.level.ServerPlayer serverPlayer(GameTestHelper h,Race race){
         var profile=new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(),"ArchiveTest");
@@ -177,7 +201,9 @@ public final class MonsterGameTests {
         double base=p.getAttributeValue(Attributes.MOVEMENT_SPEED);
         inventory.setEquippedCurio("charm",0,MonsterPerspective.FULL_SOUL.toStack());curioPlayerTick(p);
         h.assertTrue(Math.abs(p.getAttributeValue(Attributes.MOVEMENT_SPEED)-base*1.5)<0.00001,"Curios applies the registered soul speed modifier");
+        h.assertTrue(Integration.hasSoulCharm(p),"Worn soul bottle is detected for the soul speed particles");
         inventory.setEquippedCurio("charm",0,ItemStack.EMPTY);curioPlayerTick(p);
+        h.assertTrue(!Integration.hasSoulCharm(p),"Empty charm slot stops the particle source");
         h.assertTrue(Math.abs(p.getAttributeValue(Attributes.MOVEMENT_SPEED)-base)<0.00001,"Unequipping removes the speed modifier");h.succeed();
     }
     private static void curioPlayerTick(net.minecraft.server.level.ServerPlayer p){
@@ -194,7 +220,7 @@ public final class MonsterGameTests {
             var config=type.getMethod("get").invoke(null);
             var ingredient=type.getMethod("getCraftIngredient",net.minecraft.resources.ResourceLocation.class);
             h.assertTrue(((Ingredient)ingredient.invoke(config,MonsterPerspective.id("bone"))).test(MonsterPerspective.BONE.toStack()),"Soul bone ingredient must load through core's resource namespace");
-            h.assertTrue(((Ingredient)ingredient.invoke(config,MonsterPerspective.id("flesh"))).test(MonsterPerspective.FLESH.toStack()),"Flesh ingredient must load through core's resource namespace");
+            h.assertTrue(((Ingredient)ingredient.invoke(config,MonsterPerspective.id("flesh"))).test(new ItemStack(Items.BEEF)),"Flesh material now resolves through the meat tag");
         }catch(ReflectiveOperationException ex){throw new RuntimeException(ex);}
         h.succeed();
     }
@@ -217,18 +243,200 @@ public final class MonsterGameTests {
         MonsterPerspective.BOUND.get().use(h.getLevel(),p,net.minecraft.world.InteractionHand.MAIN_HAND);
         h.assertTrue(p.position().distanceTo(target)<0.1,"Player moves to target");h.assertTrue(pig.position().distanceTo(origin)<0.1,"Target moves to player");h.assertTrue(!pearl.isEmpty(),"Successful exchange keeps bound pearl");h.succeed();
     }
+    @GameTest(template="empty") public static void bindingPearlLocksItsTarget(GameTestHelper h){
+        var p=serverPlayer(h,Race.ENDERMAN);
+        // Creative mode is the path that used to lose the binding: Player#interactOn passes a copy.
+        p.getAbilities().instabuild=true;
+        var pig=EntityType.PIG.create(h.getLevel());pig.setPos(p.position().add(2,0,0));h.getLevel().addFreshEntity(pig);
+        var cow=EntityType.COW.create(h.getLevel());cow.setPos(p.position().add(-2,0,0));h.getLevel().addFreshEntity(cow);
+        p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,MonsterPerspective.BOUND.toStack());
+        p.interactOn(pig,net.minecraft.world.InteractionHand.MAIN_HAND);
+        var held=p.getItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND);
+        h.assertTrue(TechItem.data(held).hasUUID("target"),"Creative interaction stores the binding on the held stack");
+        h.assertTrue(TechItem.data(held).getUUID("target").equals(pig.getUUID()),"Pearl binds to the first creature");
+        p.interactOn(cow,net.minecraft.world.InteractionHand.MAIN_HAND);
+        h.assertTrue(TechItem.data(p.getItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND)).getUUID("target").equals(pig.getUUID()),"Bound pearl cannot be retargeted");h.succeed();
+    }
+    @GameTest(template="empty") public static void grudgeSpiritDragsItsKillerDown(GameTestHelper h){
+        var level=h.getLevel();var pos=h.absolutePos(new net.minecraft.core.BlockPos(2,2,2));
+        var spirit=(org.dishanhai.vmdiecore.entity.GrudgeSpirit)org.dishanhai.vmdiecore.registry.VMDRegistries.GRUDGE_SPIRIT.get().create(level);
+        var zombie=EntityType.ZOMBIE.create(level);
+        spirit.setPos(pos.getX()+0.5,pos.getY(),pos.getZ()+0.5);level.addFreshEntity(spirit);
+        zombie.setPos(pos.getX()+1.5,pos.getY(),pos.getZ()+0.5);level.addFreshEntity(zombie);
+        spirit.hurt(level.damageSources().mobAttack(zombie),1000.0F);
+        h.assertTrue(spirit.isDeadOrDying(),"Grudge spirit dies to the mob attack");
+        h.assertTrue(zombie.isDeadOrDying(),"Its killer is dragged down with it");h.succeed();
+    }
+    @GameTest(template="empty") public static void grudgeSpiritBlamesProjectileOwner(GameTestHelper h){
+        var level=h.getLevel();var pos=h.absolutePos(new net.minecraft.core.BlockPos(2,2,2));
+        var spirit=(org.dishanhai.vmdiecore.entity.GrudgeSpirit)org.dishanhai.vmdiecore.registry.VMDRegistries.GRUDGE_SPIRIT.get().create(level);
+        var skeleton=EntityType.SKELETON.create(level);var arrow=EntityType.ARROW.create(level);
+        spirit.setPos(pos.getX()+0.5,pos.getY(),pos.getZ()+0.5);level.addFreshEntity(spirit);
+        skeleton.setPos(pos.getX()+3.5,pos.getY(),pos.getZ()+0.5);level.addFreshEntity(skeleton);
+        spirit.hurt(level.damageSources().mobProjectile(arrow,skeleton),1000.0F);
+        h.assertTrue(skeleton.isDeadOrDying(),"Projectile owner is blamed, not the arrow");h.succeed();
+    }
+    @GameTest(template="empty") public static void grudgeSpiritSparesPlayers(GameTestHelper h){
+        var level=h.getLevel();var pos=h.absolutePos(new net.minecraft.core.BlockPos(2,2,2));
+        var p=serverPlayer(h,Race.ENDERMAN);
+        var spirit=(org.dishanhai.vmdiecore.entity.GrudgeSpirit)org.dishanhai.vmdiecore.registry.VMDRegistries.GRUDGE_SPIRIT.get().create(level);
+        spirit.setPos(pos.getX()+0.5,pos.getY(),pos.getZ()+0.5);level.addFreshEntity(spirit);
+        spirit.hurt(level.damageSources().playerAttack(p),1000.0F);
+        h.assertTrue(spirit.isDeadOrDying(),"Grudge spirit dies to the player");
+        h.assertTrue(p.isAlive(),"Player killers are never retaliated against");h.succeed();
+    }
+    @GameTest(template="empty") public static void cursedGolemMaterialAndParts(GameTestHelper h){
+        if(!net.neoforged.fml.ModList.get().isLoaded("modulargolems")){h.succeed();return;}
+        var cursed=MonsterPerspective.id("cursed");
+        var metal=(dev.xkmc.modulargolems.content.item.golem.GolemPart<?,?>)net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("modulargolems","metal_golem_body"));
+        var dog=(dev.xkmc.modulargolems.content.item.golem.GolemPart<?,?>)net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("modulargolems","dog_golem_body"));
+        try{
+            var cfg=Class.forName("dev.xkmc.modulargolems.content.config.GolemMaterialConfig");
+            var may=cfg.getMethod("mayApply",dev.xkmc.modulargolems.content.item.golem.GolemPart.class,net.minecraft.resources.ResourceLocation.class);
+            h.assertTrue((Boolean)may.invoke(null,metal,cursed),"Cursed applies to metal golem parts");
+            h.assertTrue(!(Boolean)may.invoke(null,dog,cursed),"Cursed is limited to metal and humanoid parts");
+            h.assertTrue(!(Boolean)may.invoke(null,dog,MonsterPerspective.id("flesh")),"Flesh no longer applies to dog parts");
+        }catch(ReflectiveOperationException ex){throw new RuntimeException(ex);}
+        h.succeed();
+    }
+    @GameTest(template="empty") public static void golemPartRecipesAreRemoved(GameTestHelper h){
+        if(!net.neoforged.fml.ModList.get().isLoaded("modulargolems")){h.succeed();return;}
+        var rm=h.getLevel().getRecipeManager();
+        for(String id:new String[]{"metal_golem_body_from_metal_golem_template_stonecutting","humanoid_golem_arms_from_metal_golem_template_stonecutting","dog_golem_legs_from_metal_golem_template_stonecutting"}){
+            h.assertTrue(rm.byKey(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("modulargolems",id)).isEmpty(),"Golem part recipe is disabled: "+id);
+        }
+        h.assertTrue(rm.byKey(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("modulargolems","metal_golem_holder")).isPresent(),"Assembling parts into a golem still works");h.succeed();
+    }
+    @GameTest(template="empty") public static void cursedGolemDragsItsKillerDown(GameTestHelper h){
+        if(!net.neoforged.fml.ModList.get().isLoaded("modulargolems")){h.succeed();return;}
+        var owner=serverPlayer(h,Race.ZOMBIE);
+        var golem=golem(h,"cursed",owner);
+        var zombie=EntityType.ZOMBIE.create(h.getLevel());
+        zombie.setPos(golem.position().add(1,0,0));h.getLevel().addFreshEntity(zombie);
+        golem.hurt(h.getLevel().damageSources().mobAttack(zombie),100000.0F);
+        h.assertTrue(golem.isDeadOrDying(),"Cursed golem dies");
+        h.assertTrue(zombie.isDeadOrDying(),"The cursed golem drags its killer down");h.succeed();
+    }
+    @GameTest(template="empty") public static void revivedCursedGolemStillPunishesItsKiller(GameTestHelper h){
+        if(!net.neoforged.fml.ModList.get().isLoaded("modulargolems")){h.succeed();return;}
+        var level=h.getLevel();var owner=serverPlayer(h,Race.ZOMBIE);
+        var type=net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.get(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("modulargolems","humanoid_golem"));
+        var golem=(dev.xkmc.modulargolems.content.entity.common.AbstractGolemEntity<?,?>)type.create(level);
+        var part=(dev.xkmc.modulargolems.content.item.golem.GolemPart<?,?>)net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("modulargolems","humanoid_golem_body"));
+        var bone=part.parseMaterial(MonsterPerspective.id("bone"));
+        var cursed=part.parseMaterial(MonsterPerspective.id("cursed"));
+        golem.onCreate(new java.util.ArrayList<>(List.of(bone,cursed,bone)),dev.xkmc.modulargolems.content.item.data.GolemUpgrade.EMPTY,owner.getUUID());
+        var pos=h.absolutePos(new net.minecraft.core.BlockPos(2,2,2));
+        golem.setPos(pos.getX()+0.5,pos.getY(),pos.getZ()+0.5);level.addFreshEntity(golem);
+        var zombie=EntityType.ZOMBIE.create(level);zombie.setPos(pos.getX()+1.5,pos.getY(),pos.getZ()+0.5);level.addFreshEntity(zombie);
+        golem.hurt(level.damageSources().mobAttack(zombie),100000.0F);
+        h.assertTrue(!golem.isDeadOrDying(),"Bone parts revive the mixed golem");
+        h.assertTrue(zombie.isDeadOrDying(),"Cursed parts still punish the killer even when revived");h.succeed();
+    }
+    @GameTest(template="empty") public static void boneReviveCooldownSurvivesRetrieval(GameTestHelper h){
+        if(!net.neoforged.fml.ModList.get().isLoaded("modulargolems")){h.succeed();return;}
+        var level=h.getLevel();
+        var golem=golem(h,"bone",serverPlayer(h,Race.ZOMBIE));
+        golem.getPersistentData().putLong("mp_bone_after",777L);
+        @SuppressWarnings({"rawtypes","unchecked"})
+        var stack=(net.minecraft.world.item.ItemStack)dev.xkmc.modulargolems.content.item.golem.GolemHolder.setEntity((dev.xkmc.modulargolems.content.entity.common.AbstractGolemEntity)golem);
+        var holder=(dev.xkmc.modulargolems.content.item.golem.GolemHolder<?,?>)stack.getItem();
+        var dummy=holder.createDummy(stack,level);
+        h.assertTrue(dummy.getPersistentData().getLong("mp_bone_after")==777L,"Revive cooldown survives retrieval into the item");h.succeed();
+    }
+    @GameTest(template="empty") public static void zeroHealthBoneGolemResolvesOnDeploy(GameTestHelper h){
+        if(!net.neoforged.fml.ModList.get().isLoaded("modulargolems")){h.succeed();return;}
+        var golem=golem(h,"bone",serverPlayer(h,Race.ZOMBIE));
+        golem.getPersistentData().putLong("mp_bone_after",0L);
+        golem.setHealth(0.0F);
+        h.runAfterDelay(3,()->{
+            h.assertTrue(golem.getHealth()>0.0F,"A zero health bone golem revives to full when the cooldown is ready");
+            h.assertTrue(golem.getPersistentData().getLong("mp_bone_after")>0L,"The revive starts a fresh cooldown");
+            h.succeed();
+        });
+    }
+    @GameTest(template="empty") public static void healthyGolemItemStillDeploys(GameTestHelper h){
+        if(!net.neoforged.fml.ModList.get().isLoaded("modulargolems")){h.succeed();return;}
+        var level=h.getLevel();var owner=serverPlayer(h,Race.ZOMBIE);
+        var golem=golem(h,"bone",owner);
+        @SuppressWarnings({"rawtypes","unchecked"})
+        var stack=(net.minecraft.world.item.ItemStack)dev.xkmc.modulargolems.content.item.golem.GolemHolder.setEntity((dev.xkmc.modulargolems.content.entity.common.AbstractGolemEntity)golem);
+        golem.discard();
+        var holder=(dev.xkmc.modulargolems.content.item.golem.GolemHolder<?,?>)stack.getItem();
+        h.assertTrue(dev.xkmc.modulargolems.content.item.golem.GolemHolder.getHealth(stack)>0.0F,"A stored golem carries positive health");
+        var pos=h.absolutePos(new net.minecraft.core.BlockPos(2,2,2));
+        boolean deployed=holder.summon(stack,level,new net.minecraft.world.phys.Vec3(pos.getX()+0.5,pos.getY(),pos.getZ()+0.5),owner,c->{});
+        h.assertTrue(deployed,"A healthy golem item is not blocked from deploying");h.succeed();
+    }
+    @GameTest(template="empty") public static void zeroHealthGolemItemCannotDeploy(GameTestHelper h){
+        if(!net.neoforged.fml.ModList.get().isLoaded("modulargolems")){h.succeed();return;}
+        var level=h.getLevel();var owner=serverPlayer(h,Race.ZOMBIE);
+        var golem=golem(h,"bone",owner);
+        @SuppressWarnings({"rawtypes","unchecked"})
+        var stack=(net.minecraft.world.item.ItemStack)dev.xkmc.modulargolems.content.item.golem.GolemHolder.setEntity((dev.xkmc.modulargolems.content.entity.common.AbstractGolemEntity)golem);
+        golem.discard();
+        dev.xkmc.modulargolems.content.item.golem.GolemHolder.setHealth(stack,0.0F);
+        var holder=(dev.xkmc.modulargolems.content.item.golem.GolemHolder<?,?>)stack.getItem();
+        var pos=h.absolutePos(new net.minecraft.core.BlockPos(2,2,2));
+        boolean deployed=holder.summon(stack,level,new net.minecraft.world.phys.Vec3(pos.getX()+0.5,pos.getY(),pos.getZ()+0.5),owner,c->{});
+        h.assertTrue(!deployed,"A zero health golem item refuses to deploy");h.succeed();
+    }
+    @GameTest(template="empty") public static void zeroHealthGolemItemRevivesInInventory(GameTestHelper h){
+        if(!net.neoforged.fml.ModList.get().isLoaded("modulargolems")){h.succeed();return;}
+        var level=h.getLevel();var owner=serverPlayer(h,Race.ZOMBIE);
+        var golem=golem(h,"bone",owner);
+        golem.getPersistentData().putLong("mp_bone_after",level.getGameTime()+600L);
+        @SuppressWarnings({"rawtypes","unchecked"})
+        var stack=(net.minecraft.world.item.ItemStack)dev.xkmc.modulargolems.content.item.golem.GolemHolder.setEntity((dev.xkmc.modulargolems.content.entity.common.AbstractGolemEntity)golem);
+        golem.discard();
+        dev.xkmc.modulargolems.content.item.golem.GolemHolder.setHealth(stack,0.0F);
+        var holder=(dev.xkmc.modulargolems.content.item.golem.GolemHolder<?,?>)stack.getItem();
+        holder.inventoryTick(stack,level,owner,0,false);
+        h.assertTrue(dev.xkmc.modulargolems.content.item.golem.GolemHolder.getHealth(stack)<=0.0F,"The shelved golem waits for its own cooldown");
+        var shelved=(dev.xkmc.modulargolems.content.entity.common.AbstractGolemEntity<?,?>)holder.createDummy(stack,level);
+        h.assertTrue(shelved.getPersistentData().getLong("mp_bone_after")==level.getGameTime()+600L,"The item keeps the golem's own revive timestamp");
+        shelved.getPersistentData().putLong("mp_bone_after",level.getGameTime()-1L);
+        @SuppressWarnings({"rawtypes","unchecked"})
+        var refreshed=(net.minecraft.world.item.ItemStack)dev.xkmc.modulargolems.content.item.golem.GolemHolder.setEntity((dev.xkmc.modulargolems.content.entity.common.AbstractGolemEntity)shelved);
+        stack.applyComponents(refreshed.getComponents());
+        dev.xkmc.modulargolems.content.item.golem.GolemHolder.setHealth(stack,0.0F);
+        holder.inventoryTick(stack,level,owner,0,false);
+        h.assertTrue(dev.xkmc.modulargolems.content.item.golem.GolemHolder.getHealth(stack)>0.0F,"The shelved golem revives to full once its own cooldown ends");h.succeed();
+    }
+    @GameTest(template="empty") public static void golemDoesNotRefundMaterials(GameTestHelper h){
+        if(!net.neoforged.fml.ModList.get().isLoaded("modulargolems")){h.succeed();return;}
+        var level=h.getLevel();var owner=serverPlayer(h,Race.ZOMBIE);
+        var golem=golem(h,"flesh",owner);
+        golem.hurt(level.damageSources().genericKill(),100000.0F);
+        var items=level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,golem.getBoundingBox().inflate(4));
+        h.assertTrue(items.isEmpty(),"Dead golem no longer refunds its part materials");h.succeed();
+    }
+    @GameTest(template="empty") public static void golemSoundsFollowMaterial(GameTestHelper h){
+        if(!net.neoforged.fml.ModList.get().isLoaded("modulargolems")){h.succeed();return;}
+        var owner=serverPlayer(h,Race.ZOMBIE);
+        h.assertTrue(org.dishanhai.vmdiecore.compat.golems.GolemSounds.forGolem(golem(h,"flesh",owner),org.dishanhai.vmdiecore.compat.golems.GolemSounds.HURT)==net.minecraft.sounds.SoundEvents.ZOMBIE_HURT,"Flesh golem hurts like a zombie");
+        h.assertTrue(org.dishanhai.vmdiecore.compat.golems.GolemSounds.forGolem(golem(h,"bone",owner),org.dishanhai.vmdiecore.compat.golems.GolemSounds.HURT)==net.minecraft.sounds.SoundEvents.SKELETON_HURT,"Bone golem hurts like a skeleton");
+        var cursedGolem=golem(h,"cursed",owner);
+        h.assertTrue(org.dishanhai.vmdiecore.compat.golems.GolemSounds.forGolem(cursedGolem,org.dishanhai.vmdiecore.compat.golems.GolemSounds.AMBIENT)==null,"Cursed golem keeps the default sounds");
+        boolean applied=false;
+        for(var method:cursedGolem.getClass().getDeclaredMethods())if(method.getName().contains("vmdiecore"))applied=true;
+        h.assertTrue(applied,"Material sound mixin is applied to the golem entity class");h.succeed();
+    }
     @GameTest(template="empty") public static void sunRespectsHelmet(GameTestHelper h){
         var p=player(h,Race.ZOMBIE);var pos=h.absolutePos(new net.minecraft.core.BlockPos(2,2,2));p.setPos(pos.getX(),pos.getY(),pos.getZ());p.tickCount=20;h.getLevel().setDayTime(6000);h.getLevel().setWeatherParameters(100,0,false,false);
         new RaceEvents().tick(new net.neoforged.neoforge.event.tick.PlayerTickEvent.Post(p));h.assertTrue(p.isOnFire(),"Direct sunlight burns unprotected zombie");
         p.clearFire();p.setItemSlot(EquipmentSlot.HEAD,new ItemStack(Items.CARVED_PUMPKIN));new RaceEvents().tick(new net.neoforged.neoforge.event.tick.PlayerTickEvent.Post(p));h.assertTrue(!p.isOnFire(),"Any head equipment prevents sunlight ignition");h.succeed();
     }
-    @GameTest(template="empty") public static void nativeGolemPartGateUsesMaterial(GameTestHelper h){
-        if(!net.neoforged.fml.ModList.get().isLoaded("modulargolems")){h.succeed();return;}
-        var p=serverPlayer(h,Race.ZOMBIE);var menu=p.inventoryMenu;
-        var part=net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("modulargolems","humanoid_golem_body"));
-        menu.getSlot(1).set(new ItemStack(part));menu.getSlot(2).set(MonsterPerspective.FLESH.toStack());menu.slotsChanged(p.getInventory());
-        h.assertTrue(TechEvents.required(menu.getSlot(0).getItem())==Race.ZOMBIE,"Native part gets flesh material");
-        p.getPersistentData().putString("mp_race","skeleton");menu.slotsChanged(p.getInventory());h.assertTrue(menu.getSlot(0).getItem().isEmpty(),"Native material conversion respects race gate");h.succeed();
+    @GameTest(template="empty") public static void technologyRecipeTableIsScriptDriven(GameTestHelper h){
+        var id=net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("minecraft","bone");
+        h.assertTrue(org.dishanhai.vmdiecore.monster.TechRecipes.raceOf(id)==null,"Untouched recipe starts ungated");
+        org.dishanhai.vmdiecore.compat.kubejs.TechnologyBinding.addRecipe("zombie",id.toString());
+        h.assertTrue(org.dishanhai.vmdiecore.monster.TechRecipes.raceOf(id)==Race.ZOMBIE,"Script adds a recipe to a race");
+        h.assertTrue(org.dishanhai.vmdiecore.compat.kubejs.TechnologyBinding.getRecipes("zombie").contains(id.toString()),"Script can list the table");
+        h.assertTrue(org.dishanhai.vmdiecore.compat.kubejs.TechnologyBinding.removeRecipe("zombie",id.toString()),"Script removes a recipe");
+        h.assertTrue(org.dishanhai.vmdiecore.monster.TechRecipes.raceOf(id)==null,"Removed recipe is ungated again");
+        org.dishanhai.vmdiecore.compat.kubejs.TechnologyBinding.clearRecipes("zombie");
+        h.succeed();
     }
     private static Player modePlayer(GameTestHelper h,Race race,GameType mode){
         var p=h.makeMockPlayer(mode);mode.updatePlayerAbilities(p.getAbilities());

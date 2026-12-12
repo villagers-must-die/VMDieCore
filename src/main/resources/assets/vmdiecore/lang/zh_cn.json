@@ -1,4 +1,6 @@
 {
   "block.vmdiecore.dungeon_console": "地牢控制台",
+  "entity.vmdiecore.grudge_spirit": "怨魂",
+  "item.vmdiecore.grudge_spirit_spawn_egg": "怨魂刷怪蛋",
   "itemGroup.vmdiecore": "村民必须死"
 }
