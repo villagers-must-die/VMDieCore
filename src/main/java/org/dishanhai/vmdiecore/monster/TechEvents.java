@@ -52,8 +52,9 @@ public final class TechEvents {
         || net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(s.getItem()).getPath().contains("knife");}
     @SubscribeEvent public void kill(LivingDeathEvent e){
         if(e.getEntity().level().isClientSide)return;
-        if(Integration.tryRevive(e))return;
+        // A cursed golem parts golem retaliates even when its bone parts revive it right after.
         Integration.tryCurseKill(e);
+        if(Integration.tryRevive(e))return;
         LivingEntity victim=e.getEntity();
         if(!(e.getSource().getEntity() instanceof Player p))return;
         if(!(victim instanceof Villager || victim instanceof AbstractIllager || victim instanceof Pig || victim instanceof Cow || victim instanceof Sheep))return;

@@ -317,12 +317,32 @@ public final class MonsterGameTests {
         h.assertTrue(golem.isDeadOrDying(),"Cursed golem dies");
         h.assertTrue(zombie.isDeadOrDying(),"The cursed golem drags its killer down");h.succeed();
     }
+    @GameTest(template="empty") public static void revivedCursedGolemStillPunishesItsKiller(GameTestHelper h){
+        if(!net.neoforged.fml.ModList.get().isLoaded("modulargolems")){h.succeed();return;}
+        var level=h.getLevel();var owner=serverPlayer(h,Race.ZOMBIE);
+        var type=net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.get(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("modulargolems","humanoid_golem"));
+        var golem=(dev.xkmc.modulargolems.content.entity.common.AbstractGolemEntity<?,?>)type.create(level);
+        var part=(dev.xkmc.modulargolems.content.item.golem.GolemPart<?,?>)net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("modulargolems","humanoid_golem_body"));
+        var bone=part.parseMaterial(MonsterPerspective.id("bone"));
+        var cursed=part.parseMaterial(MonsterPerspective.id("cursed"));
+        golem.onCreate(new java.util.ArrayList<>(List.of(bone,cursed,bone)),dev.xkmc.modulargolems.content.item.data.GolemUpgrade.EMPTY,owner.getUUID());
+        var pos=h.absolutePos(new net.minecraft.core.BlockPos(2,2,2));
+        golem.setPos(pos.getX()+0.5,pos.getY(),pos.getZ()+0.5);level.addFreshEntity(golem);
+        var zombie=EntityType.ZOMBIE.create(level);zombie.setPos(pos.getX()+1.5,pos.getY(),pos.getZ()+0.5);level.addFreshEntity(zombie);
+        golem.hurt(level.damageSources().mobAttack(zombie),100000.0F);
+        h.assertTrue(!golem.isDeadOrDying(),"Bone parts revive the mixed golem");
+        h.assertTrue(zombie.isDeadOrDying(),"Cursed parts still punish the killer even when revived");h.succeed();
+    }
     @GameTest(template="empty") public static void golemSoundsFollowMaterial(GameTestHelper h){
         if(!net.neoforged.fml.ModList.get().isLoaded("modulargolems")){h.succeed();return;}
         var owner=serverPlayer(h,Race.ZOMBIE);
         h.assertTrue(org.dishanhai.vmdiecore.compat.golems.GolemSounds.forGolem(golem(h,"flesh",owner),org.dishanhai.vmdiecore.compat.golems.GolemSounds.HURT)==net.minecraft.sounds.SoundEvents.ZOMBIE_HURT,"Flesh golem hurts like a zombie");
         h.assertTrue(org.dishanhai.vmdiecore.compat.golems.GolemSounds.forGolem(golem(h,"bone",owner),org.dishanhai.vmdiecore.compat.golems.GolemSounds.HURT)==net.minecraft.sounds.SoundEvents.SKELETON_HURT,"Bone golem hurts like a skeleton");
-        h.assertTrue(org.dishanhai.vmdiecore.compat.golems.GolemSounds.forGolem(golem(h,"cursed",owner),org.dishanhai.vmdiecore.compat.golems.GolemSounds.AMBIENT)==null,"Cursed golem keeps the default sounds");h.succeed();
+        var cursedGolem=golem(h,"cursed",owner);
+        h.assertTrue(org.dishanhai.vmdiecore.compat.golems.GolemSounds.forGolem(cursedGolem,org.dishanhai.vmdiecore.compat.golems.GolemSounds.AMBIENT)==null,"Cursed golem keeps the default sounds");
+        boolean applied=false;
+        for(var method:cursedGolem.getClass().getDeclaredMethods())if(method.getName().contains("vmdiecore"))applied=true;
+        h.assertTrue(applied,"Material sound mixin is applied to the golem entity class");h.succeed();
     }
     @GameTest(template="empty") public static void sunRespectsHelmet(GameTestHelper h){
         var p=player(h,Race.ZOMBIE);var pos=h.absolutePos(new net.minecraft.core.BlockPos(2,2,2));p.setPos(pos.getX(),pos.getY(),pos.getZ());p.tickCount=20;h.getLevel().setDayTime(6000);h.getLevel().setWeatherParameters(100,0,false,false);

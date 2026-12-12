@@ -9,7 +9,9 @@
     "MBDMachineBlockMixin",
     "GolemAmbientSoundMixin",
     "GolemHurtSoundMixin",
-    "GolemStepSoundMixin"
+    "GolemStepSoundMixin",
+    "MetalGolemSoundMixin",
+    "HumanoidGolemSoundMixin"
   ],
   "injectors": {
     "defaultRequire": 1
