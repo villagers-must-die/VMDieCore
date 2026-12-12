@@ -333,6 +333,28 @@ public final class MonsterGameTests {
         h.assertTrue(!golem.isDeadOrDying(),"Bone parts revive the mixed golem");
         h.assertTrue(zombie.isDeadOrDying(),"Cursed parts still punish the killer even when revived");h.succeed();
     }
+    @GameTest(template="empty") public static void boneReviveCooldownSurvivesRetrieval(GameTestHelper h){
+        if(!net.neoforged.fml.ModList.get().isLoaded("modulargolems")){h.succeed();return;}
+        var level=h.getLevel();
+        var golem=golem(h,"bone",serverPlayer(h,Race.ZOMBIE));
+        golem.getPersistentData().putLong("mp_bone_after",777L);
+        @SuppressWarnings({"rawtypes","unchecked"})
+        var stack=(net.minecraft.world.item.ItemStack)dev.xkmc.modulargolems.content.item.golem.GolemHolder.setEntity((dev.xkmc.modulargolems.content.entity.common.AbstractGolemEntity)golem);
+        var holder=(dev.xkmc.modulargolems.content.item.golem.GolemHolder<?,?>)stack.getItem();
+        var dummy=holder.createDummy(stack,level);
+        h.assertTrue(dummy.getPersistentData().getLong("mp_bone_after")==777L,"Revive cooldown survives retrieval into the item");h.succeed();
+    }
+    @GameTest(template="empty") public static void zeroHealthBoneGolemResolvesOnDeploy(GameTestHelper h){
+        if(!net.neoforged.fml.ModList.get().isLoaded("modulargolems")){h.succeed();return;}
+        var golem=golem(h,"bone",serverPlayer(h,Race.ZOMBIE));
+        golem.getPersistentData().putLong("mp_bone_after",0L);
+        golem.setHealth(0.0F);
+        h.runAfterDelay(3,()->{
+            h.assertTrue(golem.getHealth()>0.0F,"A zero health bone golem revives to full when the cooldown is ready");
+            h.assertTrue(golem.getPersistentData().getLong("mp_bone_after")>0L,"The revive starts a fresh cooldown");
+            h.succeed();
+        });
+    }
     @GameTest(template="empty") public static void golemDoesNotRefundMaterials(GameTestHelper h){
         if(!net.neoforged.fml.ModList.get().isLoaded("modulargolems")){h.succeed();return;}
         var level=h.getLevel();var owner=serverPlayer(h,Race.ZOMBIE);

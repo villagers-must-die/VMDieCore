@@ -50,6 +50,9 @@ public final class TechEvents {
     }
     public static boolean isKnife(ItemStack s){return s.is(ItemTags.SWORDS) || s.is(net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM,net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("c","tools/knife")))
         || net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(s.getItem()).getPath().contains("knife");}
+    @SubscribeEvent public void golemTick(net.neoforged.neoforge.event.tick.EntityTickEvent.Post e){
+        if(e.getEntity() instanceof LivingEntity living)Integration.golemTick(living);
+    }
     @SubscribeEvent public void kill(LivingDeathEvent e){
         if(e.getEntity().level().isClientSide)return;
         // A cursed golem parts golem retaliates even when its bone parts revive it right after.
