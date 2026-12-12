@@ -355,6 +355,36 @@ public final class MonsterGameTests {
             h.succeed();
         });
     }
+    @GameTest(template="empty") public static void zeroHealthGolemItemCannotDeploy(GameTestHelper h){
+        if(!net.neoforged.fml.ModList.get().isLoaded("modulargolems")){h.succeed();return;}
+        var level=h.getLevel();var owner=serverPlayer(h,Race.ZOMBIE);
+        var golem=golem(h,"bone",owner);
+        @SuppressWarnings({"rawtypes","unchecked"})
+        var stack=(net.minecraft.world.item.ItemStack)dev.xkmc.modulargolems.content.item.golem.GolemHolder.setEntity((dev.xkmc.modulargolems.content.entity.common.AbstractGolemEntity)golem);
+        golem.discard();
+        dev.xkmc.modulargolems.content.item.golem.GolemHolder.setHealth(stack,0.0F);
+        var holder=(dev.xkmc.modulargolems.content.item.golem.GolemHolder<?,?>)stack.getItem();
+        var pos=h.absolutePos(new net.minecraft.core.BlockPos(2,2,2));
+        boolean deployed=holder.summon(stack,level,new net.minecraft.world.phys.Vec3(pos.getX()+0.5,pos.getY(),pos.getZ()+0.5),owner,c->{});
+        h.assertTrue(!deployed,"A zero health golem item refuses to deploy");h.succeed();
+    }
+    @GameTest(template="empty") public static void zeroHealthGolemItemRevivesInInventory(GameTestHelper h){
+        if(!net.neoforged.fml.ModList.get().isLoaded("modulargolems")){h.succeed();return;}
+        var level=h.getLevel();var owner=serverPlayer(h,Race.ZOMBIE);
+        var golem=golem(h,"bone",owner);
+        @SuppressWarnings({"rawtypes","unchecked"})
+        var stack=(net.minecraft.world.item.ItemStack)dev.xkmc.modulargolems.content.item.golem.GolemHolder.setEntity((dev.xkmc.modulargolems.content.entity.common.AbstractGolemEntity)golem);
+        golem.discard();
+        dev.xkmc.modulargolems.content.item.golem.GolemHolder.setHealth(stack,0.0F);
+        var holder=(dev.xkmc.modulargolems.content.item.golem.GolemHolder<?,?>)stack.getItem();
+        holder.inventoryTick(stack,level,owner,0,false);
+        h.assertTrue(dev.xkmc.modulargolems.content.item.golem.GolemHolder.getHealth(stack)<=0.0F,"The shelved golem does not revive instantly");
+        var data=stack.getOrDefault(net.minecraft.core.component.DataComponents.CUSTOM_DATA,net.minecraft.world.item.component.CustomData.EMPTY).copyTag();
+        data.putLong("vmd_bone_item_ready",level.getGameTime()-1L);
+        stack.set(net.minecraft.core.component.DataComponents.CUSTOM_DATA,net.minecraft.world.item.component.CustomData.of(data));
+        holder.inventoryTick(stack,level,owner,0,false);
+        h.assertTrue(dev.xkmc.modulargolems.content.item.golem.GolemHolder.getHealth(stack)>0.0F,"The shelved golem revives to full once the cooldown ends");h.succeed();
+    }
     @GameTest(template="empty") public static void golemDoesNotRefundMaterials(GameTestHelper h){
         if(!net.neoforged.fml.ModList.get().isLoaded("modulargolems")){h.succeed();return;}
         var level=h.getLevel();var owner=serverPlayer(h,Race.ZOMBIE);
