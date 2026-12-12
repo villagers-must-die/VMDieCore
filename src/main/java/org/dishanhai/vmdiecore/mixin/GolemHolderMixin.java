@@ -25,7 +25,9 @@ public abstract class GolemHolderMixin {
     private void vmdiecore$blockZeroHealth(ItemStack stack,Level level,Vec3 pos,Player player,
             Consumer<dev.xkmc.modulargolems.content.entity.common.AbstractGolemEntity<?,?>> consumer,
             CallbackInfoReturnable<Boolean> result){
-        if(GolemHolder.getHealth(stack)>0.0F)return;
+        // getHealth returns -1 when the item carries no entity data at all; only an exact zero
+        // means the shelved golem is dead, every other value must stay deployable.
+        if(GolemHolder.getHealth(stack)!=0.0F)return;
         if(player!=null)RaceEvents.message(player,"monsterperspective.message.race_1",GolemItemRevive.secondsLeft(stack,level));
         result.setReturnValue(false);
     }

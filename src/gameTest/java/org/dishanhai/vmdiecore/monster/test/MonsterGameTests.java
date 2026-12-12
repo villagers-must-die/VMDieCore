@@ -355,6 +355,19 @@ public final class MonsterGameTests {
             h.succeed();
         });
     }
+    @GameTest(template="empty") public static void healthyGolemItemStillDeploys(GameTestHelper h){
+        if(!net.neoforged.fml.ModList.get().isLoaded("modulargolems")){h.succeed();return;}
+        var level=h.getLevel();var owner=serverPlayer(h,Race.ZOMBIE);
+        var golem=golem(h,"bone",owner);
+        @SuppressWarnings({"rawtypes","unchecked"})
+        var stack=(net.minecraft.world.item.ItemStack)dev.xkmc.modulargolems.content.item.golem.GolemHolder.setEntity((dev.xkmc.modulargolems.content.entity.common.AbstractGolemEntity)golem);
+        golem.discard();
+        var holder=(dev.xkmc.modulargolems.content.item.golem.GolemHolder<?,?>)stack.getItem();
+        h.assertTrue(dev.xkmc.modulargolems.content.item.golem.GolemHolder.getHealth(stack)>0.0F,"A stored golem carries positive health");
+        var pos=h.absolutePos(new net.minecraft.core.BlockPos(2,2,2));
+        boolean deployed=holder.summon(stack,level,new net.minecraft.world.phys.Vec3(pos.getX()+0.5,pos.getY(),pos.getZ()+0.5),owner,c->{});
+        h.assertTrue(deployed,"A healthy golem item is not blocked from deploying");h.succeed();
+    }
     @GameTest(template="empty") public static void zeroHealthGolemItemCannotDeploy(GameTestHelper h){
         if(!net.neoforged.fml.ModList.get().isLoaded("modulargolems")){h.succeed();return;}
         var level=h.getLevel();var owner=serverPlayer(h,Race.ZOMBIE);

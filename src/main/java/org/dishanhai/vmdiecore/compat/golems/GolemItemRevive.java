@@ -30,7 +30,8 @@ public final class GolemItemRevive {
     /** Spends the revive once the golem's own cooldown has elapsed while shelved. */
     public static void tick(ItemStack stack, Level level) {
         if (level.isClientSide || stack.isEmpty()) return;
-        if (GolemHolder.getHealth(stack) > 0.0F || !hasBone(stack)) return;
+        // getHealth returns -1 when the item has no entity data; only an exact zero is a dead golem.
+        if (GolemHolder.getHealth(stack) != 0.0F || !hasBone(stack)) return;
         long now = level.getGameTime();
         var golem = entity(stack, level);
         if (now < golem.getPersistentData().getLong("mp_bone_after")) return;
