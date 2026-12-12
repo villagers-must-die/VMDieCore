@@ -372,18 +372,23 @@ public final class MonsterGameTests {
         if(!net.neoforged.fml.ModList.get().isLoaded("modulargolems")){h.succeed();return;}
         var level=h.getLevel();var owner=serverPlayer(h,Race.ZOMBIE);
         var golem=golem(h,"bone",owner);
+        golem.getPersistentData().putLong("mp_bone_after",level.getGameTime()+600L);
         @SuppressWarnings({"rawtypes","unchecked"})
         var stack=(net.minecraft.world.item.ItemStack)dev.xkmc.modulargolems.content.item.golem.GolemHolder.setEntity((dev.xkmc.modulargolems.content.entity.common.AbstractGolemEntity)golem);
         golem.discard();
         dev.xkmc.modulargolems.content.item.golem.GolemHolder.setHealth(stack,0.0F);
         var holder=(dev.xkmc.modulargolems.content.item.golem.GolemHolder<?,?>)stack.getItem();
         holder.inventoryTick(stack,level,owner,0,false);
-        h.assertTrue(dev.xkmc.modulargolems.content.item.golem.GolemHolder.getHealth(stack)<=0.0F,"The shelved golem does not revive instantly");
-        var data=stack.getOrDefault(net.minecraft.core.component.DataComponents.CUSTOM_DATA,net.minecraft.world.item.component.CustomData.EMPTY).copyTag();
-        data.putLong("vmd_bone_item_ready",level.getGameTime()-1L);
-        stack.set(net.minecraft.core.component.DataComponents.CUSTOM_DATA,net.minecraft.world.item.component.CustomData.of(data));
+        h.assertTrue(dev.xkmc.modulargolems.content.item.golem.GolemHolder.getHealth(stack)<=0.0F,"The shelved golem waits for its own cooldown");
+        var shelved=(dev.xkmc.modulargolems.content.entity.common.AbstractGolemEntity<?,?>)holder.createDummy(stack,level);
+        h.assertTrue(shelved.getPersistentData().getLong("mp_bone_after")==level.getGameTime()+600L,"The item keeps the golem's own revive timestamp");
+        shelved.getPersistentData().putLong("mp_bone_after",level.getGameTime()-1L);
+        @SuppressWarnings({"rawtypes","unchecked"})
+        var refreshed=(net.minecraft.world.item.ItemStack)dev.xkmc.modulargolems.content.item.golem.GolemHolder.setEntity((dev.xkmc.modulargolems.content.entity.common.AbstractGolemEntity)shelved);
+        stack.applyComponents(refreshed.getComponents());
+        dev.xkmc.modulargolems.content.item.golem.GolemHolder.setHealth(stack,0.0F);
         holder.inventoryTick(stack,level,owner,0,false);
-        h.assertTrue(dev.xkmc.modulargolems.content.item.golem.GolemHolder.getHealth(stack)>0.0F,"The shelved golem revives to full once the cooldown ends");h.succeed();
+        h.assertTrue(dev.xkmc.modulargolems.content.item.golem.GolemHolder.getHealth(stack)>0.0F,"The shelved golem revives to full once its own cooldown ends");h.succeed();
     }
     @GameTest(template="empty") public static void golemDoesNotRefundMaterials(GameTestHelper h){
         if(!net.neoforged.fml.ModList.get().isLoaded("modulargolems")){h.succeed();return;}

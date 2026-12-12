@@ -1,20 +1,18 @@
 package org.dishanhai.vmdiecore.compat.golems;
 
+import dev.xkmc.modulargolems.content.entity.common.AbstractGolemEntity;
 import dev.xkmc.modulargolems.content.item.golem.GolemHolder;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.Level;
 import org.dishanhai.vmdiecore.monster.MonsterPerspective;
 
 /**
  * A bone golem that dies while its revive is on cooldown is shelved as a zero health item. That
- * item cannot be deployed; instead the cooldown keeps running inside the inventory and, once it is
- * done, the revive is spent to restore the golem to full health.
+ * item cannot be deployed, but the golem's own revive timestamp ({@code mp_bone_after}, absolute
+ * game time) is stored inside the item and keeps running, so the countdown continues while shelved.
+ * Once it elapses the revive is spent and the item is restored to full health.
  */
 public final class GolemItemRevive {
-    private static final String READY = "vmd_bone_item_ready";
-
     private GolemItemRevive() {
     }
 
@@ -24,37 +22,30 @@ public final class GolemItemRevive {
         return false;
     }
 
-    public static float health(ItemStack stack) {
-        return GolemHolder.getHealth(stack);
+    /** Reads the golem inside the item so its own persistent revive timestamp can be used. */
+    private static AbstractGolemEntity<?,?> entity(ItemStack stack,Level level){
+        return ((GolemHolder<?,?>)stack.getItem()).createDummy(stack,level);
     }
 
-    /** Advances the shelved revive countdown and restores the item once the cooldown elapses. */
+    /** Spends the revive once the golem's own cooldown has elapsed while shelved. */
     public static void tick(ItemStack stack, Level level) {
         if (level.isClientSide || stack.isEmpty()) return;
-        if (GolemHolder.getHealth(stack) > 0 || !hasBone(stack)) return;
+        if (GolemHolder.getHealth(stack) > 0.0F || !hasBone(stack)) return;
         long now = level.getGameTime();
-        var data = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
-        long ready = data.getLong(READY);
-        if (ready <= 0) {
-            data.putLong(READY, now + cooldownTicks());
-            stack.set(DataComponents.CUSTOM_DATA, CustomData.of(data));
-            return;
-        }
-        if (now < ready) return;
-        data.remove(READY);
-        stack.set(DataComponents.CUSTOM_DATA, CustomData.of(data));
+        var golem = entity(stack, level);
+        if (now < golem.getPersistentData().getLong("mp_bone_after")) return;
+        golem.getPersistentData().putLong("mp_bone_after", now + 20L * MonsterPerspective.BONE_COOLDOWN.get());
+        golem.setHealth(golem.getMaxHealth());
+        @SuppressWarnings({"rawtypes","unchecked"})
+        var healed = (ItemStack) GolemHolder.setEntity((AbstractGolemEntity) golem);
+        stack.applyComponents(healed.getComponents());
         GolemHolder.setHealth(stack, GolemHolder.getMaxHealth(stack));
     }
 
-    /** Seconds left before a shelved golem may be revived, for the deployment rejection message. */
+    /** Seconds left on the golem's own revive cooldown, for the deployment rejection message. */
     public static int secondsLeft(ItemStack stack, Level level) {
-        var data = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
-        long ready = data.getLong(READY);
-        if (ready <= 0) return Math.max(0, (int) (cooldownTicks() / 20L));
-        return (int) Math.max(0, (ready - level.getGameTime() + 19) / 20);
-    }
-
-    private static long cooldownTicks() {
-        return 20L * MonsterPerspective.BONE_COOLDOWN.get();
+        long after = entity(stack, level).getPersistentData().getLong("mp_bone_after");
+        long left = after - level.getGameTime();
+        return left <= 0 ? 0 : (int) ((left + 19) / 20);
     }
 }
