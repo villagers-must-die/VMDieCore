@@ -17,6 +17,8 @@ public final class Integration {
     }
     public static Race materialTech(ItemStack s){return ModList.get().isLoaded("modulargolems")?GolemsBridge.materialTech(s):null;}
     public static boolean tryRevive(LivingDeathEvent e){return ModList.get().isLoaded("modulargolems") && GolemsBridge.revive(e);}
+    /** A golem carrying the cursed material drags its non-player killer down when it dies. */
+    public static boolean tryCurseKill(LivingDeathEvent e){return ModList.get().isLoaded("modulargolems") && GolemsBridge.curseKill(e);}
     /** True when the filled soul bottle is worn in any curio slot; drives the soul-speed particles. */
     public static boolean hasSoulCharm(Player p){
         return ModList.get().isLoaded("curios") && CuriosBridge.equipped(p);
@@ -29,6 +31,14 @@ public final class Integration {
         }
         static boolean has(dev.xkmc.modulargolems.content.entity.common.AbstractGolemEntity<?,?> g,String material){
             return g.getMaterials().stream().anyMatch(m->m.id().equals(MonsterPerspective.id(material)));
+        }
+        static boolean curseKill(LivingDeathEvent e){
+            if(!(e.getEntity() instanceof dev.xkmc.modulargolems.content.entity.common.AbstractGolemEntity<?,?> golem))return false;
+            if(!has(golem,"cursed"))return false;
+            if(!(e.getSource().getEntity() instanceof LivingEntity killer))return false;
+            if(killer instanceof Player || killer==golem || killer.isDeadOrDying())return false;
+            killer.kill();
+            return true;
         }
         static boolean revive(LivingDeathEvent e){
             LivingEntity entity=e.getEntity();long now=entity.level().getGameTime();

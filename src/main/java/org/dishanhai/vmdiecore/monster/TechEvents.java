@@ -53,6 +53,7 @@ public final class TechEvents {
     @SubscribeEvent public void kill(LivingDeathEvent e){
         if(e.getEntity().level().isClientSide)return;
         if(Integration.tryRevive(e))return;
+        Integration.tryCurseKill(e);
         LivingEntity victim=e.getEntity();
         if(!(e.getSource().getEntity() instanceof Player p))return;
         if(!(victim instanceof Villager || victim instanceof AbstractIllager || victim instanceof Pig || victim instanceof Cow || victim instanceof Sheep))return;

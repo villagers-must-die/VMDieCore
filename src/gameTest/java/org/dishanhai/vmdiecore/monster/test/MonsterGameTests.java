@@ -285,6 +285,45 @@ public final class MonsterGameTests {
         h.assertTrue(spirit.isDeadOrDying(),"Grudge spirit dies to the player");
         h.assertTrue(p.isAlive(),"Player killers are never retaliated against");h.succeed();
     }
+    @GameTest(template="empty") public static void cursedGolemMaterialAndParts(GameTestHelper h){
+        if(!net.neoforged.fml.ModList.get().isLoaded("modulargolems")){h.succeed();return;}
+        var cursed=MonsterPerspective.id("cursed");
+        var metal=(dev.xkmc.modulargolems.content.item.golem.GolemPart<?,?>)net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("modulargolems","metal_golem_body"));
+        var dog=(dev.xkmc.modulargolems.content.item.golem.GolemPart<?,?>)net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("modulargolems","dog_golem_body"));
+        try{
+            var cfg=Class.forName("dev.xkmc.modulargolems.content.config.GolemMaterialConfig");
+            var may=cfg.getMethod("mayApply",dev.xkmc.modulargolems.content.item.golem.GolemPart.class,net.minecraft.resources.ResourceLocation.class);
+            h.assertTrue((Boolean)may.invoke(null,metal,cursed),"Cursed applies to metal golem parts");
+            h.assertTrue(!(Boolean)may.invoke(null,dog,cursed),"Cursed is limited to metal and humanoid parts");
+            h.assertTrue(!(Boolean)may.invoke(null,dog,MonsterPerspective.id("flesh")),"Flesh no longer applies to dog parts");
+        }catch(ReflectiveOperationException ex){throw new RuntimeException(ex);}
+        h.succeed();
+    }
+    @GameTest(template="empty") public static void golemPartRecipesAreRemoved(GameTestHelper h){
+        if(!net.neoforged.fml.ModList.get().isLoaded("modulargolems")){h.succeed();return;}
+        var rm=h.getLevel().getRecipeManager();
+        for(String id:new String[]{"metal_golem_body_from_metal_golem_template_stonecutting","humanoid_golem_arms_from_metal_golem_template_stonecutting","dog_golem_legs_from_metal_golem_template_stonecutting"}){
+            h.assertTrue(rm.byKey(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("modulargolems",id)).isEmpty(),"Golem part recipe is disabled: "+id);
+        }
+        h.assertTrue(rm.byKey(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("modulargolems","metal_golem_holder")).isPresent(),"Assembling parts into a golem still works");h.succeed();
+    }
+    @GameTest(template="empty") public static void cursedGolemDragsItsKillerDown(GameTestHelper h){
+        if(!net.neoforged.fml.ModList.get().isLoaded("modulargolems")){h.succeed();return;}
+        var owner=serverPlayer(h,Race.ZOMBIE);
+        var golem=golem(h,"cursed",owner);
+        var zombie=EntityType.ZOMBIE.create(h.getLevel());
+        zombie.setPos(golem.position().add(1,0,0));h.getLevel().addFreshEntity(zombie);
+        golem.hurt(h.getLevel().damageSources().mobAttack(zombie),100000.0F);
+        h.assertTrue(golem.isDeadOrDying(),"Cursed golem dies");
+        h.assertTrue(zombie.isDeadOrDying(),"The cursed golem drags its killer down");h.succeed();
+    }
+    @GameTest(template="empty") public static void golemSoundsFollowMaterial(GameTestHelper h){
+        if(!net.neoforged.fml.ModList.get().isLoaded("modulargolems")){h.succeed();return;}
+        var owner=serverPlayer(h,Race.ZOMBIE);
+        h.assertTrue(org.dishanhai.vmdiecore.compat.golems.GolemSounds.forGolem(golem(h,"flesh",owner),org.dishanhai.vmdiecore.compat.golems.GolemSounds.HURT)==net.minecraft.sounds.SoundEvents.ZOMBIE_HURT,"Flesh golem hurts like a zombie");
+        h.assertTrue(org.dishanhai.vmdiecore.compat.golems.GolemSounds.forGolem(golem(h,"bone",owner),org.dishanhai.vmdiecore.compat.golems.GolemSounds.HURT)==net.minecraft.sounds.SoundEvents.SKELETON_HURT,"Bone golem hurts like a skeleton");
+        h.assertTrue(org.dishanhai.vmdiecore.compat.golems.GolemSounds.forGolem(golem(h,"cursed",owner),org.dishanhai.vmdiecore.compat.golems.GolemSounds.AMBIENT)==null,"Cursed golem keeps the default sounds");h.succeed();
+    }
     @GameTest(template="empty") public static void sunRespectsHelmet(GameTestHelper h){
         var p=player(h,Race.ZOMBIE);var pos=h.absolutePos(new net.minecraft.core.BlockPos(2,2,2));p.setPos(pos.getX(),pos.getY(),pos.getZ());p.tickCount=20;h.getLevel().setDayTime(6000);h.getLevel().setWeatherParameters(100,0,false,false);
         new RaceEvents().tick(new net.neoforged.neoforge.event.tick.PlayerTickEvent.Post(p));h.assertTrue(p.isOnFire(),"Direct sunlight burns unprotected zombie");
