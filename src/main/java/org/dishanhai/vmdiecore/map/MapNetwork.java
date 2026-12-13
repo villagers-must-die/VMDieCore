@@ -48,15 +48,90 @@ public final class MapNetwork {
         }
     }
 
+    public record OpenConsole(java.util.List<String> maps, String selected, int groupA, int groupB, String tag)
+            implements CustomPacketPayload {
+        public static final Type<OpenConsole> TYPE = new Type<>(id("open_console"));
+        public static final StreamCodec<FriendlyByteBuf, OpenConsole> CODEC = StreamCodec.of(
+                (buffer, payload) -> {
+                    buffer.writeVarInt(payload.maps().size());
+                    for (String map : payload.maps()) {
+                        buffer.writeUtf(map, 64);
+                    }
+                    buffer.writeUtf(payload.selected(), 64);
+                    buffer.writeInt(payload.groupA());
+                    buffer.writeInt(payload.groupB());
+                    buffer.writeUtf(payload.tag(), 16);
+                },
+                buffer -> {
+                    int size = buffer.readVarInt();
+                    java.util.List<String> maps = new java.util.ArrayList<>(size);
+                    for (int i = 0; i < size; i++) {
+                        maps.add(buffer.readUtf(64));
+                    }
+                    return new OpenConsole(maps, buffer.readUtf(64), buffer.readInt(), buffer.readInt(), buffer.readUtf(16));
+                });
+
+        @Override
+        public Type<OpenConsole> type() {
+            return TYPE;
+        }
+    }
+
+    public record ConfirmConsole(String map, int groupA, int groupB, String tag) implements CustomPacketPayload {
+        public static final Type<ConfirmConsole> TYPE = new Type<>(id("confirm_console"));
+        public static final StreamCodec<FriendlyByteBuf, ConfirmConsole> CODEC = StreamCodec.of(
+                (buffer, payload) -> {
+                    buffer.writeUtf(payload.map(), 64);
+                    buffer.writeInt(payload.groupA());
+                    buffer.writeInt(payload.groupB());
+                    buffer.writeUtf(payload.tag(), 16);
+                },
+                buffer -> new ConfirmConsole(buffer.readUtf(64), buffer.readInt(), buffer.readInt(), buffer.readUtf(16)));
+
+        @Override
+        public Type<ConfirmConsole> type() {
+            return TYPE;
+        }
+    }
+
     public static void register(RegisterPayloadHandlersEvent event) {
         var registrar = event.registrar("1");
         registrar.playToClient(OpenVisitPoint.TYPE, OpenVisitPoint.CODEC,
                 (payload, context) -> org.dishanhai.vmdiecore.map.client.MapClientHandler.openVisitPoint(payload));
+        registrar.playToClient(OpenConsole.TYPE, OpenConsole.CODEC,
+                (payload, context) -> org.dishanhai.vmdiecore.map.client.MapClientHandler.openConsole(payload));
         registrar.playToServer(SaveVisitPoint.TYPE, SaveVisitPoint.CODEC, (payload, context) -> {
             if (context.player() instanceof ServerPlayer player) {
                 save(player, payload);
             }
         });
+        registrar.playToServer(ConfirmConsole.TYPE, ConfirmConsole.CODEC, (payload, context) -> {
+            if (context.player() instanceof ServerPlayer player) {
+                confirm(player, payload);
+            }
+        });
+    }
+
+    public static void openConsole(ServerPlayer player) {
+        WaypointKey last = MapConsoleData.read(player);
+        PacketDistributor.sendToPlayer(player, new OpenConsole(MapStorage.listImport(), MapConsoleData.map(player),
+                last.groupA(), last.groupB(), last.tag()));
+    }
+
+    private static void confirm(ServerPlayer player, ConfirmConsole payload) {
+        WaypointKey key = new WaypointKey(payload.groupA(), payload.groupB(), payload.tag());
+        if (!key.valid()) {
+            player.displayClientMessage(Component.translatable("message.vmdiecore.visit_point.invalid"), true);
+            return;
+        }
+        if (payload.map().isEmpty()) {
+            player.displayClientMessage(Component.translatable("message.vmdiecore.console.no_map"), true);
+            return;
+        }
+        MapConsoleData.remember(player, payload.map(), key);
+        if (!MapService.create(player, payload.map(), key)) {
+            player.displayClientMessage(Component.translatable("message.vmdiecore.console.failed", payload.map()), true);
+        }
     }
 
     public static void open(ServerPlayer player, WaypointBlockEntity waypoint) {

@@ -10,6 +10,10 @@ public final class MapClientHandler {
         Minecraft.getInstance().setScreen(new VisitPointScreen(payload));
     }
 
+    public static void openConsole(MapNetwork.OpenConsole payload) {
+        Minecraft.getInstance().setScreen(new MapConsoleScreen(payload));
+    }
+
     private MapClientHandler() {
     }
 }
