@@ -25,7 +25,7 @@ import java.util.Map;
 
 /** 地图维度服务：建维度、贴地图、建索引、传送。 */
 public final class MapService {
-    private static final BlockPos TARGET_ORIGIN = new BlockPos(0, 64, 0);
+    private static final BlockPos TARGET_TRANSFER = new BlockPos(0, 64, 0);
     private static final long DAY_TIME = 1000L;
     private static int nextId = 9000;
 
@@ -71,10 +71,15 @@ public final class MapService {
 
         StructureTemplate template = new StructureTemplate();
         template.load(player.server.registryAccess().lookupOrThrow(Registries.BLOCK), pack.structure());
-        int minChunkX = TARGET_ORIGIN.getX() >> 4;
-        int minChunkZ = TARGET_ORIGIN.getZ() >> 4;
-        int maxChunkX = (TARGET_ORIGIN.getX() + pack.size().getX()) >> 4;
-        int maxChunkZ = (TARGET_ORIGIN.getZ() + pack.size().getZ()) >> 4;
+        // 以中转方块为基准：先在中转坐标放方块，再按「导出时原点相对中转方块」的偏移算粘贴位置。
+        BlockPos offset = pack.transferOffset() == null ? BlockPos.ZERO : pack.transferOffset();
+        BlockPos pasteOrigin = TARGET_TRANSFER.offset(offset);
+        created.setBlockAndUpdate(TARGET_TRANSFER,
+                org.dishanhai.vmdiecore.registry.VMDRegistries.TRANSFER.get().defaultBlockState());
+        int minChunkX = pasteOrigin.getX() >> 4;
+        int minChunkZ = pasteOrigin.getZ() >> 4;
+        int maxChunkX = (pasteOrigin.getX() + pack.size().getX()) >> 4;
+        int maxChunkZ = (pasteOrigin.getZ() + pack.size().getZ()) >> 4;
         for (int chunkX = minChunkX; chunkX <= maxChunkX; chunkX++) {
             for (int chunkZ = minChunkZ; chunkZ <= maxChunkZ; chunkZ++) {
                 created.setChunkForced(chunkX, chunkZ, true);
@@ -85,18 +90,18 @@ public final class MapService {
                 .setMirror(Mirror.NONE)
                 .setRotation(Rotation.NONE)
                 .setIgnoreEntities(false);
-        template.placeInWorld(created, TARGET_ORIGIN, TARGET_ORIGIN, settings, created.getRandom(), 2);
+        template.placeInWorld(created, pasteOrigin, pasteOrigin, settings, created.getRandom(), 2);
 
         Map<WaypointKey, List<BlockPos>> absolute = new LinkedHashMap<>();
         pack.points().forEach((waypoint, positions) -> {
             List<BlockPos> moved = new ArrayList<>();
             for (BlockPos rel : positions) {
-                moved.add(TARGET_ORIGIN.offset(rel));
+                moved.add(pasteOrigin.offset(rel));
             }
             absolute.put(waypoint, moved);
         });
         index = absolute;
-        transfer = pack.transfer() == null ? null : TARGET_ORIGIN.offset(pack.transfer());
+        transfer = TARGET_TRANSFER;
         return true;
     }
 
@@ -106,7 +111,7 @@ public final class MapService {
             return false;
         }
         level.setDayTime(DAY_TIME);
-        BlockPos drop = transfer == null ? TARGET_ORIGIN : transfer;
+        BlockPos drop = transfer == null ? TARGET_TRANSFER : transfer;
         player.teleportTo(level, drop.getX() + 0.5D, drop.getY() + 1.0D, drop.getZ() + 0.5D,
                 player.getYRot(), player.getXRot());
         List<BlockPos> candidates = index.get(key);

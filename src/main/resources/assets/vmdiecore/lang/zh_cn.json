@@ -14,6 +14,8 @@
   "screen.vmdiecore.console": "地牢控制台",
   "screen.vmdiecore.console.pick": "选择地图文件",
   "screen.vmdiecore.confirm": "确定",
+  "screen.vmdiecore.continue": "继续",
+  "screen.vmdiecore.create.title": "此行为会重置地图，你在其中丢失的资源会丢失，是否继续？",
   "screen.vmdiecore.delete": "删除",
   "screen.vmdiecore.delete.title": "确定删除已生成的地图维度？",
   "screen.vmdiecore.delete.confirm": "确认删除",

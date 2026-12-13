@@ -14,6 +14,8 @@
   "screen.vmdiecore.console": "Dungeon Console",
   "screen.vmdiecore.console.pick": "Choose map file",
   "screen.vmdiecore.confirm": "Confirm",
+  "screen.vmdiecore.continue": "Continue",
+  "screen.vmdiecore.create.title": "This resets the map. Resources you left inside will be lost. Continue?",
   "screen.vmdiecore.delete": "Delete",
   "screen.vmdiecore.delete.title": "Delete the generated map dimension?",
   "screen.vmdiecore.delete.confirm": "Delete",

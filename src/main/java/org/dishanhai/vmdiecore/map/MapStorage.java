@@ -68,6 +68,8 @@ public final class MapStorage {
         json.add("size", array(size.getX(), size.getY(), size.getZ()));
         if (transfer != null) {
             json.add("transfer", array(transfer.getX(), transfer.getY(), transfer.getZ()));
+            json.add("transfer_offset", array(origin.getX() - transfer.getX(),
+                    origin.getY() - transfer.getY(), origin.getZ() - transfer.getZ()));
         }
         JsonArray list = new JsonArray();
         points.forEach((key, positions) -> {
@@ -113,6 +115,7 @@ public final class MapStorage {
         Map<WaypointKey, List<BlockPos>> points = new LinkedHashMap<>();
         Vec3i size = new Vec3i(0, 0, 0);
         BlockPos transfer = null;
+        BlockPos transferOffset = null;
         Path jsonPath = dir.resolve("map.json");
         if (Files.isRegularFile(jsonPath)) {
             JsonObject json = JsonParser.parseString(Files.readString(jsonPath, StandardCharsets.UTF_8)).getAsJsonObject();
@@ -124,6 +127,12 @@ public final class MapStorage {
                 JsonArray array = json.getAsJsonArray("transfer");
                 transfer = new BlockPos(array.get(0).getAsInt(), array.get(1).getAsInt(), array.get(2).getAsInt());
             }
+            if (json.has("transfer_offset")) {
+                JsonArray array = json.getAsJsonArray("transfer_offset");
+                transferOffset = new BlockPos(array.get(0).getAsInt(), array.get(1).getAsInt(), array.get(2).getAsInt());
+            } else if (transfer != null) {
+                transferOffset = new BlockPos(-transfer.getX(), -transfer.getY(), -transfer.getZ());
+            }
             if (json.has("points")) {
                 for (var element : json.getAsJsonArray("points")) {
                     JsonObject point = element.getAsJsonObject();
@@ -134,7 +143,7 @@ public final class MapStorage {
                 }
             }
         }
-        return new MapPackage(name, structure, size, points, transfer);
+        return new MapPackage(name, structure, size, points, transfer, transferOffset);
     }
 
     private static JsonArray array(int x, int y, int z) {

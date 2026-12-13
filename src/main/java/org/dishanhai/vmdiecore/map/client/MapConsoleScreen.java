@@ -84,8 +84,8 @@ public class MapConsoleScreen extends Screen {
         int a = parseInt(fieldA.getValue());
         int b = parseInt(fieldB.getValue());
         String tag = fieldTag.getValue().trim();
-        PacketDistributor.sendToServer(new MapNetwork.ConfirmConsole(selected, a, b, tag));
-        onClose();
+        net.minecraft.client.Minecraft.getInstance().setScreen(
+                new ConfirmCreateScreen(this, new MapNetwork.ConfirmConsole(selected, a, b, tag)));
     }
 
     private static int parseInt(String value) {
