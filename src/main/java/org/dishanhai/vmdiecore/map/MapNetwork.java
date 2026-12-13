@@ -94,6 +94,16 @@ public final class MapNetwork {
         }
     }
 
+    public record DeleteConsole() implements CustomPacketPayload {
+        public static final Type<DeleteConsole> TYPE = new Type<>(id("delete_console"));
+        public static final StreamCodec<FriendlyByteBuf, DeleteConsole> CODEC = StreamCodec.unit(new DeleteConsole());
+
+        @Override
+        public Type<DeleteConsole> type() {
+            return TYPE;
+        }
+    }
+
     public static void register(RegisterPayloadHandlersEvent event) {
         var registrar = event.registrar("1");
         registrar.playToClient(OpenVisitPoint.TYPE, OpenVisitPoint.CODEC,
@@ -108,6 +118,12 @@ public final class MapNetwork {
         registrar.playToServer(ConfirmConsole.TYPE, ConfirmConsole.CODEC, (payload, context) -> {
             if (context.player() instanceof ServerPlayer player) {
                 confirm(player, payload);
+            }
+        });
+        registrar.playToServer(DeleteConsole.TYPE, DeleteConsole.CODEC, (payload, context) -> {
+            if (context.player() instanceof ServerPlayer player) {
+                MapService.destroy();
+                player.displayClientMessage(Component.translatable("message.vmdiecore.console.deleted"), true);
             }
         });
     }
@@ -129,7 +145,9 @@ public final class MapNetwork {
             return;
         }
         MapConsoleData.remember(player, payload.map(), key);
-        if (!MapService.create(player, payload.map(), key)) {
+        if (MapService.create(player, payload.map())) {
+            player.displayClientMessage(Component.translatable("message.vmdiecore.console.created", payload.map()), true);
+        } else {
             player.displayClientMessage(Component.translatable("message.vmdiecore.console.failed", payload.map()), true);
         }
     }

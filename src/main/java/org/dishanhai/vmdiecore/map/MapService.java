@@ -26,6 +26,7 @@ import java.util.Map;
 /** 地图维度服务：建维度、贴地图、建索引、传送。 */
 public final class MapService {
     private static final BlockPos TARGET_ORIGIN = new BlockPos(0, 64, 0);
+    private static final long DAY_TIME = 1000L;
     private static int nextId = 9000;
 
     private static DungeonLevel level;
@@ -41,8 +42,8 @@ public final class MapService {
         return level != null;
     }
 
-    /** 用指定地图创建（或替换）地图维度，并把玩家送到对应点位。 */
-    public static boolean create(ServerPlayer player, String mapName, WaypointKey key) {
+    /** 只创建地图维度并贴图，不传送玩家。 */
+    public static boolean create(ServerPlayer player, String mapName) {
         MapPackage pack;
         try {
             pack = MapStorage.loadImport(mapName);
@@ -53,9 +54,9 @@ public final class MapService {
         destroy();
         DungeonProfile profile = new DungeonProfile(
                 id("map_dimension"),
-                ResourceLocation.fromNamespaceAndPath(VMDieCore.MOD_ID, "dungeon"),
+                ResourceLocation.withDefaultNamespace("overworld"),
                 new GeneratorSettings.Empty(),
-                DungeonLevelFactory.DAY_TIME,
+                DAY_TIME,
                 new DungeonProfile.Anchor(32, -44, -26),
                 new DungeonProfile.Jigsaw(20, 8, false),
                 48,
@@ -64,6 +65,7 @@ public final class MapService {
         ((ServerLevelsAccess) player.server).getLevelsMap().put(created.dimension(), created);
         player.server.markWorldsDirty();
         NeoForge.EVENT_BUS.post(new LevelEvent.Load(created));
+        created.setDayTime(DAY_TIME);
         level = created;
         currentMap = mapName;
 
@@ -95,7 +97,7 @@ public final class MapService {
         });
         index = absolute;
         transfer = pack.transfer() == null ? null : TARGET_ORIGIN.offset(pack.transfer());
-        return enter(player, key);
+        return true;
     }
 
     /** 进入地图维度：先落中转点，再二次传送到数据组点位。 */
@@ -103,6 +105,7 @@ public final class MapService {
         if (level == null) {
             return false;
         }
+        level.setDayTime(DAY_TIME);
         BlockPos drop = transfer == null ? TARGET_ORIGIN : transfer;
         player.teleportTo(level, drop.getX() + 0.5D, drop.getY() + 1.0D, drop.getZ() + 0.5D,
                 player.getYRot(), player.getXRot());

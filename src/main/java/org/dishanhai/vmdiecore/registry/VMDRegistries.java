@@ -89,6 +89,10 @@ public final class VMDRegistries {
     public static final DeferredHolder<Item, BlockItem> DUNGEON_CONSOLE_ITEM =
             ITEMS.register("dungeon_console", () -> new BlockItem(DUNGEON_CONSOLE.get(), new Item.Properties()));
 
+    public static final DeferredHolder<Item, Item> EMERGENCY_ESCAPE_DEVICE =
+            ITEMS.register("emergency_escape_device", () -> new org.dishanhai.vmdiecore.item.EmergencyEscapeDeviceItem(
+                    new Item.Properties().stacksTo(16)));
+
     public static final DeferredHolder<EntityType<?>, EntityType<GrudgeSpirit>> GRUDGE_SPIRIT =
             ENTITIES.register("grudge_spirit", () -> EntityType.Builder.of(GrudgeSpirit::new, MobCategory.MONSTER)
                     .sized(0.6f, 1.95f)
@@ -113,6 +117,7 @@ public final class VMDRegistries {
                         output.accept(VISIT_POINT_ITEM.get());
                         output.accept(BASEMENT_ITEM.get());
                         output.accept(TRANSFER_ITEM.get());
+                        output.accept(EMERGENCY_ESCAPE_DEVICE.get());
                         output.accept(GRUDGE_SPIRIT_EGG.get());
                     })
                     .build());

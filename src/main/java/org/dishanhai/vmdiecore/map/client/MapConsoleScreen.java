@@ -50,9 +50,15 @@ public class MapConsoleScreen extends Screen {
         addRenderableWidget(fieldTag);
 
         addRenderableWidget(Button.builder(Component.translatable("screen.vmdiecore.confirm"), button -> confirm())
-                .bounds(centerX - 52, top + 56, 48, 18).build());
+                .bounds(centerX - 78, top + 56, 48, 18).build());
+        addRenderableWidget(Button.builder(Component.translatable("screen.vmdiecore.delete"), button -> delete())
+                .bounds(centerX - 24, top + 56, 48, 18).build());
         addRenderableWidget(Button.builder(Component.translatable("screen.vmdiecore.cancel"), button -> onClose())
-                .bounds(centerX + 4, top + 56, 48, 18).build());
+                .bounds(centerX + 30, top + 56, 48, 18).build());
+    }
+
+    private void delete() {
+        net.minecraft.client.Minecraft.getInstance().setScreen(new ConfirmDeleteScreen(this));
     }
 
     private Component selectLabel() {
