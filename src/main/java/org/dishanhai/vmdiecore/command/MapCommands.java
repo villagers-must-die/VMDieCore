@@ -35,7 +35,8 @@ public final class MapCommands {
             MapExporter.Result result = MapExporter.export(level, from, to, name);
             source.sendSuccess(() -> Component.literal("已导出 " + result.name()
                     + "（" + result.size().getX() + "×" + result.size().getY() + "×" + result.size().getZ()
-                    + "），点位组 " + result.groups() + "，点位 " + result.points()), false);
+                    + "），点位组 " + result.groups() + "，点位 " + result.points()
+                    + "，中转点 " + (result.hasTransfer() ? "已记录" : "缺失")), false);
             return 1;
         } catch (IOException exception) {
             source.sendFailure(Component.literal("导出失败：" + exception.getMessage()));

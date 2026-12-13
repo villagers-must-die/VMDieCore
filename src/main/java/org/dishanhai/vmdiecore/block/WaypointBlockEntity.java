@@ -15,7 +15,7 @@ public class WaypointBlockEntity extends BlockEntity {
     private String tag = "a";
 
     public WaypointBlockEntity(BlockPos pos, BlockState state) {
-        super(VMDRegistries.WAYPOINT_BE.get(), pos, state);
+        super(VMDRegistries.VISIT_POINT_BE.get(), pos, state);
     }
 
     public WaypointKey key() {

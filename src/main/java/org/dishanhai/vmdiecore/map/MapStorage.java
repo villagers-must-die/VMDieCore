@@ -44,7 +44,7 @@ public final class MapStorage {
     }
 
     public static void saveExport(String name, CompoundTag structure, BlockPos origin, Vec3i size,
-                                  Map<WaypointKey, List<BlockPos>> points) throws IOException {
+                                  Map<WaypointKey, List<BlockPos>> points, BlockPos transfer) throws IOException {
         Path dir = exportDir().resolve(name);
         Files.createDirectories(dir);
         try (OutputStream out = Files.newOutputStream(dir.resolve("structure.nbt"))) {
@@ -54,6 +54,9 @@ public final class MapStorage {
         json.addProperty("name", name);
         json.add("origin", array(origin.getX(), origin.getY(), origin.getZ()));
         json.add("size", array(size.getX(), size.getY(), size.getZ()));
+        if (transfer != null) {
+            json.add("transfer", array(transfer.getX(), transfer.getY(), transfer.getZ()));
+        }
         JsonArray list = new JsonArray();
         points.forEach((key, positions) -> {
             for (BlockPos pos : positions) {
@@ -96,12 +99,17 @@ public final class MapStorage {
         }
         Map<WaypointKey, List<BlockPos>> points = new LinkedHashMap<>();
         Vec3i size = new Vec3i(0, 0, 0);
+        BlockPos transfer = null;
         Path jsonPath = dir.resolve("map.json");
         if (Files.isRegularFile(jsonPath)) {
             JsonObject json = JsonParser.parseString(Files.readString(jsonPath, StandardCharsets.UTF_8)).getAsJsonObject();
             if (json.has("size")) {
                 JsonArray array = json.getAsJsonArray("size");
                 size = new Vec3i(array.get(0).getAsInt(), array.get(1).getAsInt(), array.get(2).getAsInt());
+            }
+            if (json.has("transfer")) {
+                JsonArray array = json.getAsJsonArray("transfer");
+                transfer = new BlockPos(array.get(0).getAsInt(), array.get(1).getAsInt(), array.get(2).getAsInt());
             }
             if (json.has("points")) {
                 for (var element : json.getAsJsonArray("points")) {
@@ -113,7 +121,7 @@ public final class MapStorage {
                 }
             }
         }
-        return new MapPackage(name, structure, size, points);
+        return new MapPackage(name, structure, size, points, transfer);
     }
 
     private static JsonArray array(int x, int y, int z) {

@@ -12,7 +12,7 @@ import java.util.Map;
 
 /** 把选区导出成「结构 NBT + 点位索引」地图包。 */
 public final class MapExporter {
-    public record Result(String name, Vec3i size, int groups, int points) {
+    public record Result(String name, Vec3i size, int groups, int points, boolean hasTransfer) {
     }
 
     public static Result export(ServerLevel level, BlockPos first, BlockPos second, String name) throws IOException {
@@ -27,10 +27,11 @@ public final class MapExporter {
         StructureTemplate template = new StructureTemplate();
         template.fillFromWorld(level, origin, size, true, null);
         CompoundTag structure = template.save(new CompoundTag());
-        Map<WaypointKey, List<BlockPos>> points = MapPackage.collect(level, origin, size);
-        MapStorage.saveExport(name, structure, origin, size, points);
-        return new Result(name, size, points.size(),
-                points.values().stream().mapToInt(List::size).sum());
+        MapPackage.Collected collected = MapPackage.collect(level, origin, size);
+        MapStorage.saveExport(name, structure, origin, size, collected.points(), collected.transfer());
+        return new Result(name, size, collected.points().size(),
+                collected.points().values().stream().mapToInt(List::size).sum(),
+                collected.transfer() != null);
     }
 
     private MapExporter() {
