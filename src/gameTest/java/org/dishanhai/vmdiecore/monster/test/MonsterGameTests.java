@@ -403,6 +403,10 @@ public final class MonsterGameTests {
         holder.inventoryTick(stack,level,owner,0,false);
         h.assertTrue(dev.xkmc.modulargolems.content.item.golem.GolemHolder.getHealth(stack)>0.0F,"The shelved golem revives to full once its own cooldown ends");h.succeed();
     }
+    @GameTest(template="empty") public static void meatTagStillResolves(GameTestHelper h){
+        var tag=net.minecraft.core.registries.BuiltInRegistries.ITEM.getTag(net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM,net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("vmd","meat")));
+        h.assertTrue(tag.isPresent()&&tag.get().size()>0,"vmd:meat resolves to at least one item");h.succeed();
+    }
     @GameTest(template="empty") public static void golemDoesNotRefundMaterials(GameTestHelper h){
         if(!net.neoforged.fml.ModList.get().isLoaded("modulargolems")){h.succeed();return;}
         var level=h.getLevel();var owner=serverPlayer(h,Race.ZOMBIE);
