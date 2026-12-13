@@ -1,5 +1,8 @@
 {
   "block.vmdiecore.dungeon_console": "地牢控制台",
+  "block.vmdiecore.waypoint": "点位方块",
+  "message.vmdiecore.waypoint.current": "点位：%s",
+  "message.vmdiecore.waypoint.readonly": "仅创造模式可编辑点位数据",
   "entity.vmdiecore.grudge_spirit": "怨魂",
   "item.vmdiecore.grudge_spirit_spawn_egg": "怨魂刷怪蛋",
   "itemGroup.vmdiecore": "村民必须死"

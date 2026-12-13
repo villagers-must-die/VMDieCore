@@ -32,6 +32,7 @@ public class VMDieCore {
         gameBus.addListener(OriginWorld::onMobSpawn);
         gameBus.addListener(DungeonDefinitions::onAddReload);
         gameBus.addListener(DungeonCommands::register);
+        gameBus.addListener(org.dishanhai.vmdiecore.command.MapCommands::register);
         gameBus.addListener((ServerStartedEvent event) -> DungeonPool.restore(event.getServer()));
         gameBus.addListener((ServerStoppedEvent event) -> DungeonPool.clearAll());
         MonsterPerspective.initialize(modEventBus, modContainer);

@@ -1,0 +1,48 @@
+package org.dishanhai.vmdiecore.command;
+
+import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.context.CommandContext;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import org.dishanhai.vmdiecore.map.MapExporter;
+
+import java.io.IOException;
+
+/** 地图导出命令。 */
+public final class MapCommands {
+
+    public static void register(RegisterCommandsEvent event) {
+        event.getDispatcher().register(Commands.literal("vmdmapexport")
+                .requires(source -> source.hasPermission(2))
+                .then(Commands.argument("name", StringArgumentType.word())
+                        .then(Commands.argument("from", BlockPosArgument.blockPos())
+                                .then(Commands.argument("to", BlockPosArgument.blockPos())
+                                        .executes(MapCommands::export)))));
+    }
+
+    private static int export(CommandContext<CommandSourceStack> context) {
+        CommandSourceStack source = context.getSource();
+        String name = StringArgumentType.getString(context, "name");
+        BlockPos from = BlockPosArgument.getBlockPos(context, "from");
+        BlockPos to = BlockPosArgument.getBlockPos(context, "to");
+        ServerLevel level = source.getLevel();
+        try {
+            MapExporter.Result result = MapExporter.export(level, from, to, name);
+            source.sendSuccess(() -> Component.literal("已导出 " + result.name()
+                    + "（" + result.size().getX() + "×" + result.size().getY() + "×" + result.size().getZ()
+                    + "），点位组 " + result.groups() + "，点位 " + result.points()), false);
+            return 1;
+        } catch (IOException exception) {
+            source.sendFailure(Component.literal("导出失败：" + exception.getMessage()));
+            return 0;
+        }
+    }
+
+    private MapCommands() {
+    }
+}

@@ -23,6 +23,8 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 import org.dishanhai.vmdiecore.VMDieCore;
 import org.dishanhai.vmdiecore.block.DungeonConsoleBlock;
 import org.dishanhai.vmdiecore.block.DungeonConsoleBlockEntity;
+import org.dishanhai.vmdiecore.block.WaypointBlock;
+import org.dishanhai.vmdiecore.block.WaypointBlockEntity;
 import org.dishanhai.vmdiecore.entity.GrudgeSpirit;
 
 public final class VMDRegistries {
@@ -48,6 +50,20 @@ public final class VMDRegistries {
                     .requiresCorrectToolForDrops()
                     .sound(SoundType.STONE)));
 
+    // 点位方块：不可破坏，仅创造模式可改数据
+    public static final DeferredHolder<Block, WaypointBlock> WAYPOINT =
+            BLOCKS.register("waypoint", () -> new WaypointBlock(BlockBehaviour.Properties.of()
+                    .strength(-1.0F, 3600000.0F)
+                    .noLootTable()
+                    .sound(SoundType.METAL)));
+
+    public static final DeferredHolder<Item, BlockItem> WAYPOINT_ITEM =
+            ITEMS.register("waypoint", () -> new BlockItem(WAYPOINT.get(), new Item.Properties()));
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<WaypointBlockEntity>> WAYPOINT_BE =
+            BLOCK_ENTITIES.register("waypoint",
+                    () -> BlockEntityType.Builder.of(WaypointBlockEntity::new, WAYPOINT.get()).build(null));
+
     public static final DeferredHolder<Item, BlockItem> DUNGEON_CONSOLE_ITEM =
             ITEMS.register("dungeon_console", () -> new BlockItem(DUNGEON_CONSOLE.get(), new Item.Properties()));
 
@@ -70,7 +86,7 @@ public final class VMDRegistries {
             TABS.register("vmdiecore", () -> CreativeModeTab.builder()
                     .title(Component.translatable("itemGroup.vmdiecore"))
                     .icon(() -> new ItemStack(DUNGEON_CONSOLE_ITEM.get()))
-                    .displayItems((params, output) -> { output.accept(DUNGEON_CONSOLE_ITEM.get()); output.accept(GRUDGE_SPIRIT_EGG.get()); })
+                    .displayItems((params, output) -> { output.accept(DUNGEON_CONSOLE_ITEM.get()); output.accept(WAYPOINT_ITEM.get()); output.accept(GRUDGE_SPIRIT_EGG.get()); })
                     .build());
 
     public static void register(IEventBus bus) {

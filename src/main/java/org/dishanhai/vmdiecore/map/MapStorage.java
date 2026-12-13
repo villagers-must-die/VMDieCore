@@ -1,0 +1,129 @@
+package org.dishanhai.vmdiecore.map;
+
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Vec3i;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtAccounter;
+import net.minecraft.nbt.NbtIo;
+import net.neoforged.fml.loading.FMLPaths;
+import org.dishanhai.vmdiecore.VMDieCore;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * 地图文件读写。导出目录 {@code <版本目录>/local/vmd/map/export}，
+ * 导入目录 {@code <版本目录>/local/vmd/map/import}。
+ */
+public final class MapStorage {
+    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+
+    public static Path root() {
+        return FMLPaths.GAMEDIR.get().resolve("local").resolve("vmd").resolve("map");
+    }
+
+    public static Path exportDir() {
+        return root().resolve("export");
+    }
+
+    public static Path importDir() {
+        return root().resolve("import");
+    }
+
+    public static void saveExport(String name, CompoundTag structure, BlockPos origin, Vec3i size,
+                                  Map<WaypointKey, List<BlockPos>> points) throws IOException {
+        Path dir = exportDir().resolve(name);
+        Files.createDirectories(dir);
+        try (OutputStream out = Files.newOutputStream(dir.resolve("structure.nbt"))) {
+            NbtIo.writeCompressed(structure, out);
+        }
+        JsonObject json = new JsonObject();
+        json.addProperty("name", name);
+        json.add("origin", array(origin.getX(), origin.getY(), origin.getZ()));
+        json.add("size", array(size.getX(), size.getY(), size.getZ()));
+        JsonArray list = new JsonArray();
+        points.forEach((key, positions) -> {
+            for (BlockPos pos : positions) {
+                JsonObject point = new JsonObject();
+                point.addProperty("a", key.groupA());
+                point.addProperty("b", key.groupB());
+                point.addProperty("tag", key.tag());
+                point.add("rel", array(pos.getX(), pos.getY(), pos.getZ()));
+                list.add(point);
+            }
+        });
+        json.add("points", list);
+        Files.writeString(dir.resolve("map.json"), GSON.toJson(json), StandardCharsets.UTF_8);
+    }
+
+    /** 列出导入目录下可用的地图名（含 structure.nbt 的目录）。 */
+    public static List<String> listImport() {
+        List<String> names = new ArrayList<>();
+        Path dir = importDir();
+        if (!Files.isDirectory(dir)) {
+            return names;
+        }
+        try (var stream = Files.list(dir)) {
+            stream.filter(Files::isDirectory)
+                    .filter(path -> Files.isRegularFile(path.resolve("structure.nbt")))
+                    .forEach(path -> names.add(path.getFileName().toString()));
+        } catch (IOException exception) {
+            VMDieCore.LOGGER.warn("读取地图导入目录失败", exception);
+        }
+        names.sort(String::compareTo);
+        return names;
+    }
+
+    /** 读取导入地图的结构与点位索引。索引坐标是相对导出原点的偏移。 */
+    public static MapPackage loadImport(String name) throws IOException {
+        Path dir = importDir().resolve(name);
+        CompoundTag structure;
+        try (InputStream in = Files.newInputStream(dir.resolve("structure.nbt"))) {
+            structure = NbtIo.readCompressed(in, NbtAccounter.unlimitedHeap());
+        }
+        Map<WaypointKey, List<BlockPos>> points = new LinkedHashMap<>();
+        Vec3i size = new Vec3i(0, 0, 0);
+        Path jsonPath = dir.resolve("map.json");
+        if (Files.isRegularFile(jsonPath)) {
+            JsonObject json = JsonParser.parseString(Files.readString(jsonPath, StandardCharsets.UTF_8)).getAsJsonObject();
+            if (json.has("size")) {
+                JsonArray array = json.getAsJsonArray("size");
+                size = new Vec3i(array.get(0).getAsInt(), array.get(1).getAsInt(), array.get(2).getAsInt());
+            }
+            if (json.has("points")) {
+                for (var element : json.getAsJsonArray("points")) {
+                    JsonObject point = element.getAsJsonObject();
+                    WaypointKey key = new WaypointKey(point.get("a").getAsInt(), point.get("b").getAsInt(), point.get("tag").getAsString());
+                    JsonArray rel = point.getAsJsonArray("rel");
+                    points.computeIfAbsent(key, ignored -> new ArrayList<>())
+                            .add(new BlockPos(rel.get(0).getAsInt(), rel.get(1).getAsInt(), rel.get(2).getAsInt()));
+                }
+            }
+        }
+        return new MapPackage(name, structure, size, points);
+    }
+
+    private static JsonArray array(int x, int y, int z) {
+        JsonArray array = new JsonArray();
+        array.add(x);
+        array.add(y);
+        array.add(z);
+        return array;
+    }
+
+    private MapStorage() {
+    }
+}
