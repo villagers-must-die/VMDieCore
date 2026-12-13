@@ -43,8 +43,20 @@ public final class MapStorage {
         return root().resolve("import");
     }
 
+    /** 启动时就把两个目录建出来，避免「导出前不存在」的困惑。 */
+    public static void ensureDirs() {
+        try {
+            Files.createDirectories(exportDir());
+            Files.createDirectories(importDir());
+            VMDieCore.LOGGER.info("地图目录：{}", root().toAbsolutePath());
+        } catch (IOException exception) {
+            VMDieCore.LOGGER.warn("创建地图目录失败：{}", root().toAbsolutePath(), exception);
+        }
+    }
+
     public static void saveExport(String name, CompoundTag structure, BlockPos origin, Vec3i size,
                                   Map<WaypointKey, List<BlockPos>> points, BlockPos transfer) throws IOException {
+        ensureDirs();
         Path dir = exportDir().resolve(name);
         Files.createDirectories(dir);
         try (OutputStream out = Files.newOutputStream(dir.resolve("structure.nbt"))) {
@@ -74,6 +86,7 @@ public final class MapStorage {
 
     /** 列出导入目录下可用的地图名（含 structure.nbt 的目录）。 */
     public static List<String> listImport() {
+        ensureDirs();
         List<String> names = new ArrayList<>();
         Path dir = importDir();
         if (!Files.isDirectory(dir)) {
