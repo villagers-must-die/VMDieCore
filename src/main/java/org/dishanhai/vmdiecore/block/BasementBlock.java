@@ -2,6 +2,7 @@ package org.dishanhai.vmdiecore.block;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
@@ -9,10 +10,11 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import org.dishanhai.vmdiecore.map.BaseAnchor;
+import org.dishanhai.vmdiecore.map.MapService;
 
 /**
- * 基地方块：记录玩家回程坐标。多个玩家可以各自记录同一个方块。
- * 潜行右键时记录该玩家「最后一个交互过的基地方块」。
+ * 基地方块：不需要任何配置。潜行右键即「传送」：
+ * 记录该方块为本玩家回程锚点，并尝试进入当前地图维度。
  */
 public class BasementBlock extends Block {
 
@@ -22,11 +24,12 @@ public class BasementBlock extends Block {
 
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        if (!level.isClientSide) {
+        if (!level.isClientSide && player instanceof ServerPlayer serverPlayer) {
             if (player.isShiftKeyDown()) {
                 BaseAnchor.remember(player, level.dimension(), pos);
-                player.displayClientMessage(Component.translatable("message.vmdiecore.basement.saved",
-                        pos.getX(), pos.getY(), pos.getZ()), true);
+                if (!MapService.tryEnter(serverPlayer)) {
+                    player.displayClientMessage(Component.translatable("message.vmdiecore.basement.no_map"), true);
+                }
             } else {
                 player.displayClientMessage(Component.translatable("message.vmdiecore.basement.hint"), true);
             }
