@@ -53,7 +53,7 @@ public final class MapService {
         destroy();
         DungeonProfile profile = new DungeonProfile(
                 id("map_dimension"),
-                id("vmdiecore:dungeon"),
+                ResourceLocation.fromNamespaceAndPath(VMDieCore.MOD_ID, "dungeon"),
                 new GeneratorSettings.Empty(),
                 DungeonLevelFactory.DAY_TIME,
                 new DungeonProfile.Anchor(32, -44, -26),
@@ -69,6 +69,16 @@ public final class MapService {
 
         StructureTemplate template = new StructureTemplate();
         template.load(player.server.registryAccess().lookupOrThrow(Registries.BLOCK), pack.structure());
+        int minChunkX = TARGET_ORIGIN.getX() >> 4;
+        int minChunkZ = TARGET_ORIGIN.getZ() >> 4;
+        int maxChunkX = (TARGET_ORIGIN.getX() + pack.size().getX()) >> 4;
+        int maxChunkZ = (TARGET_ORIGIN.getZ() + pack.size().getZ()) >> 4;
+        for (int chunkX = minChunkX; chunkX <= maxChunkX; chunkX++) {
+            for (int chunkZ = minChunkZ; chunkZ <= maxChunkZ; chunkZ++) {
+                created.setChunkForced(chunkX, chunkZ, true);
+                created.getChunk(chunkX, chunkZ);
+            }
+        }
         StructurePlaceSettings settings = new StructurePlaceSettings()
                 .setMirror(Mirror.NONE)
                 .setRotation(Rotation.NONE)
