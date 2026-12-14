@@ -407,6 +407,20 @@ public final class MonsterGameTests {
         var tag=net.minecraft.core.registries.BuiltInRegistries.ITEM.getTag(net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM,net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("vmd","meat")));
         h.assertTrue(tag.isPresent()&&tag.get().size()>0,"vmd:meat resolves to at least one item");h.succeed();
     }
+    @GameTest(template="empty") public static void mapNameWhitelist(GameTestHelper h){
+        h.assertTrue(org.dishanhai.vmdiecore.map.MapStorage.validName("temp"),"plain name accepted");
+        h.assertTrue(org.dishanhai.vmdiecore.map.MapStorage.validName("map_1-A"),"underscore and dash accepted");
+        h.assertTrue(!org.dishanhai.vmdiecore.map.MapStorage.validName("../evil"),"path traversal rejected");
+        h.assertTrue(!org.dishanhai.vmdiecore.map.MapStorage.validName("a/b"),"slash rejected");
+        h.assertTrue(!org.dishanhai.vmdiecore.map.MapStorage.validName(""),"empty rejected");
+        h.assertTrue(!org.dishanhai.vmdiecore.map.MapStorage.validName("x".repeat(65)),"too long rejected");h.succeed();
+    }
+    @GameTest(template="empty") public static void mapChunkBoundsUseLastBlock(GameTestHelper h){
+        int[] exact=org.dishanhai.vmdiecore.map.MapService.chunkBounds(new net.minecraft.core.BlockPos(0,64,0),16,16);
+        h.assertTrue(exact[2]==0&&exact[3]==0,"16 wide from chunk origin stays in chunk 0");
+        int[] cross=org.dishanhai.vmdiecore.map.MapService.chunkBounds(new net.minecraft.core.BlockPos(15,64,15),16,16);
+        h.assertTrue(cross[2]==1&&cross[3]==1,"region crossing the boundary reaches chunk 1");h.succeed();
+    }
     @GameTest(template="empty") public static void golemDoesNotRefundMaterials(GameTestHelper h){
         if(!net.neoforged.fml.ModList.get().isLoaded("modulargolems")){h.succeed();return;}
         var level=h.getLevel();var owner=serverPlayer(h,Race.ZOMBIE);

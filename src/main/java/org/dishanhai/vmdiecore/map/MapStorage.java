@@ -30,6 +30,24 @@ import java.util.Map;
  */
 public final class MapStorage {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+    private static final java.util.regex.Pattern NAME = java.util.regex.Pattern.compile("[A-Za-z0-9_-]{1,64}");
+
+    /** 地图名白名单：只允许字母数字下划线短横，杜绝路径穿越。 */
+    public static boolean validName(String name) {
+        return name != null && NAME.matcher(name).matches();
+    }
+
+    private static Path resolve(String name) throws IOException {
+        if (!validName(name)) {
+            throw new IOException("非法地图名: " + name);
+        }
+        Path base = importDir().toAbsolutePath().normalize();
+        Path dir = base.resolve(name).normalize();
+        if (!dir.startsWith(base) || dir.equals(base) || !Files.isDirectory(dir)) {
+            throw new IOException("地图不存在或越界: " + name);
+        }
+        return dir;
+    }
 
     public static Path root() {
         return FMLPaths.GAMEDIR.get().resolve("local").resolve("vmd").resolve("map");
@@ -56,6 +74,9 @@ public final class MapStorage {
 
     public static void saveExport(String name, CompoundTag structure, BlockPos origin, Vec3i size,
                                   Map<WaypointKey, List<BlockPos>> points, BlockPos transfer) throws IOException {
+        if (!validName(name)) {
+            throw new IOException("非法地图名: " + name);
+        }
         ensureDirs();
         Path dir = exportDir().resolve(name);
         Files.createDirectories(dir);
@@ -96,6 +117,7 @@ public final class MapStorage {
         }
         try (var stream = Files.list(dir)) {
             stream.filter(Files::isDirectory)
+                    .filter(path -> validName(path.getFileName().toString()))
                     .filter(path -> Files.isRegularFile(path.resolve("structure.nbt")))
                     .forEach(path -> names.add(path.getFileName().toString()));
         } catch (IOException exception) {
@@ -107,7 +129,7 @@ public final class MapStorage {
 
     /** 读取导入地图的结构与点位索引。索引坐标是相对导出原点的偏移。 */
     public static MapPackage loadImport(String name) throws IOException {
-        Path dir = importDir().resolve(name);
+        Path dir = resolve(name);
         CompoundTag structure;
         try (InputStream in = Files.newInputStream(dir.resolve("structure.nbt"))) {
             structure = NbtIo.readCompressed(in, NbtAccounter.unlimitedHeap());

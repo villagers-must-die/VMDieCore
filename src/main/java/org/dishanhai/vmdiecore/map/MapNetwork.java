@@ -64,6 +64,9 @@ public final class MapNetwork {
                 },
                 buffer -> {
                     int size = buffer.readVarInt();
+                    if (size < 0 || size > 256) {
+                        throw new io.netty.handler.codec.DecoderException("地图列表过大: " + size);
+                    }
                     java.util.List<String> maps = new java.util.ArrayList<>(size);
                     for (int i = 0; i < size; i++) {
                         maps.add(buffer.readUtf(64));
@@ -135,6 +138,14 @@ public final class MapNetwork {
     }
 
     private static void confirm(ServerPlayer player, ConfirmConsole payload) {
+        if (!MapStorage.validName(payload.map())) {
+            player.displayClientMessage(Component.translatable("message.vmdiecore.console.invalid_name"), true);
+            return;
+        }
+        if (MapService.isBusy()) {
+            player.displayClientMessage(Component.translatable("message.vmdiecore.console.busy"), true);
+            return;
+        }
         WaypointKey key = new WaypointKey(payload.groupA(), payload.groupB(), payload.tag());
         if (!key.valid()) {
             player.displayClientMessage(Component.translatable("message.vmdiecore.visit_point.invalid"), true);
