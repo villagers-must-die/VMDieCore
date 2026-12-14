@@ -115,7 +115,7 @@ public final class MapStorage {
         }
     }
 
-    /** 列出导入目录下可用的地图名（含 structure.nbt 的目录）。 */
+    /** 列出导入目录下可用的地图名（.mcmap 文件，或旧版含 structure.nbt 的目录）。 */
     public static List<String> listImport() {
         ensureDirs();
         List<String> names = new ArrayList<>();
@@ -124,15 +124,46 @@ public final class MapStorage {
             return names;
         }
         try (var stream = Files.list(dir)) {
-            stream.filter(Files::isDirectory)
-                    .filter(path -> validName(path.getFileName().toString()))
-                    .filter(path -> Files.isRegularFile(path.resolve("structure.nbt")))
-                    .forEach(path -> names.add(path.getFileName().toString()));
+            stream.filter(path -> {
+                String fileName = path.getFileName().toString();
+                if (fileName.endsWith(".mcmap")) {
+                    return validName(fileName.substring(0, fileName.length() - 6));
+                }
+                return Files.isDirectory(path) && validName(fileName)
+                        && Files.isRegularFile(path.resolve("structure.nbt"));
+            }).forEach(path -> {
+                String fileName = path.getFileName().toString();
+                names.add(fileName.endsWith(".mcmap") ? fileName.substring(0, fileName.length() - 6) : fileName);
+            });
         } catch (IOException exception) {
             VMDieCore.LOGGER.warn("读取地图导入目录失败", exception);
         }
         names.sort(String::compareTo);
         return names;
+    }
+
+    public static Path exportPackage(String name) {
+        return exportDir().resolve(name + ".mcmap");
+    }
+
+    public static Path importPackage(String name) throws IOException {
+        if (!validName(name)) {
+            throw new IOException("非法地图名: " + name);
+        }
+        Path file = importDir().toAbsolutePath().normalize().resolve(name + ".mcmap").normalize();
+        if (!file.startsWith(importDir().toAbsolutePath().normalize()) || !Files.isRegularFile(file)) {
+            throw new IOException("地图包不存在: " + name);
+        }
+        return file;
+    }
+
+    /** 旧版目录式地图包（structure.nbt + map.json）。 */
+    public static Path importLegacyDir(String name) {
+        return importDir().resolve(name);
+    }
+
+    public static boolean hasLegacy(String name) {
+        return validName(name) && Files.isRegularFile(importLegacyDir(name).resolve("structure.nbt"));
     }
 
     /** 读取导入地图的结构与点位索引。索引坐标是相对导出原点的偏移。 */

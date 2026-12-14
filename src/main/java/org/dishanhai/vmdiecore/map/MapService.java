@@ -1,22 +1,18 @@
 package org.dishanhai.vmdiecore.map;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.level.ChunkPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Mirror;
-import net.minecraft.world.level.block.Rotation;
-import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
-import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.LevelEvent;
 import org.dishanhai.vmdiecore.VMDieCore;
 import org.dishanhai.vmdiecore.api.DungeonProfile;
 import org.dishanhai.vmdiecore.api.GeneratorSettings;
+import org.dishanhai.vmdiecore.config.VMDConfig;
 import org.dishanhai.vmdiecore.mixin.ServerLevelsAccess;
 import org.dishanhai.vmdiecore.world.DungeonLevel;
 import org.dishanhai.vmdiecore.world.DungeonLevelFactory;
@@ -25,25 +21,21 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
-/** 地图维度服务：建维度、贴地图、建索引、传送。 */
+/**
+ * 地图维度服务：读取 .mcmap，预置 region 文件后创建维度，建立点位索引并传送。
+ */
 public final class MapService {
     private static final long DAY_TIME = 1000L;
-    /** 单次导入的方块体积上限，防止误操作把主线程拖死。 */
-    private static final long MAX_VOLUME = 8_000_000L;
     private static int nextId = 9000;
 
     private static DungeonLevel level;
     private static String currentMap;
     private static Map<WaypointKey, List<BlockPos>> index = Map.of();
     private static BlockPos transfer;
-    private static final Set<ChunkPos> FORCED = new HashSet<>();
     private static boolean busy;
 
     public static String currentMap() {
@@ -68,7 +60,7 @@ public final class MapService {
         };
     }
 
-    /** 只创建地图维度并贴图，不传送玩家。 */
+    /** 只创建地图维度并铺入 region 文件，不传送玩家。 */
     public static boolean create(ServerPlayer player, String mapName) {
         long timerStart = System.nanoTime();
         if (busy) {
@@ -78,16 +70,18 @@ public final class MapService {
             VMDieCore.LOGGER.warn("拒绝非法地图名：{}", mapName);
             return false;
         }
-        MapPackage pack;
+        Path file;
+        McmapManifest manifest;
         try {
-            pack = MapStorage.loadImport(mapName);
+            file = MapStorage.importPackage(mapName);
+            manifest = McmapReader.readManifest(file);
         } catch (IOException exception) {
-            VMDieCore.LOGGER.warn("读取地图 {} 失败", mapName, exception);
+            VMDieCore.LOGGER.warn("读取地图包 {} 失败", mapName, exception);
             return false;
         }
-        long volume = (long) pack.size().getX() * pack.size().getY() * pack.size().getZ();
-        int cap = org.dishanhai.vmdiecore.config.VMDConfig.mapMaxVolume();
-        if (pack.size().getX() <= 0 || pack.size().getY() <= 0 || pack.size().getZ() <= 0 || volume > cap) {
+        long volume = (long) manifest.size().getX() * manifest.size().getY() * manifest.size().getZ();
+        int cap = VMDConfig.mapMaxVolume();
+        if (manifest.size().getX() <= 0 || manifest.size().getY() <= 0 || manifest.size().getZ() <= 0 || volume > cap) {
             VMDieCore.LOGGER.warn("地图 {} 尺寸非法或过大：{} / 上限 {}", mapName, volume, cap);
             return false;
         }
@@ -95,6 +89,17 @@ public final class MapService {
         busy = true;
         try {
             destroy();
+            int id = nextId++;
+            ResourceKey<Level> key = DungeonLevelFactory.key(id);
+            Path dimensionDir = ((ServerLevelsAccess) player.server).getStorageSource().getDimensionPath(key);
+            int regions;
+            try {
+                regions = McmapReader.extractRegions(file, dimensionDir);
+            } catch (IOException exception) {
+                VMDieCore.LOGGER.warn("解压地图包 {} 失败", mapName, exception);
+                return false;
+            }
+            long extractedAt = System.nanoTime();
             DungeonProfile profile = new DungeonProfile(
                     id("map_dimension"),
                     ResourceLocation.withDefaultNamespace("overworld"),
@@ -104,7 +109,8 @@ public final class MapService {
                     new DungeonProfile.Jigsaw(20, 8, false),
                     48,
                     new DungeonProfile.Landing(3, ResourceLocation.withDefaultNamespace("stone")));
-            DungeonLevel created = DungeonLevelFactory.create(player.server, nextId++, profile);
+            DungeonLevel created = DungeonLevelFactory.revive(player.server, id, key, manifest.origin(), profile,
+                    player.server.overworld().getRandom().nextLong());
             ((ServerLevelsAccess) player.server).getLevelsMap().put(created.dimension(), created);
             player.server.markWorldsDirty();
             NeoForge.EVENT_BUS.post(new LevelEvent.Load(created));
@@ -113,41 +119,19 @@ public final class MapService {
             currentMap = mapName;
             long levelAt = System.nanoTime();
 
-            StructureTemplate template = new StructureTemplate();
-            template.load(player.server.registryAccess().lookupOrThrow(Registries.BLOCK), pack.structure());
-            // 完全沿用导出时的绝对坐标：中转方块放回原坐标，结构在原坐标位置铺开。
-            BlockPos pasteOrigin = pack.origin();
-            if (pack.transfer() != null) {
-                created.setBlockAndUpdate(pack.transfer(),
-                        org.dishanhai.vmdiecore.registry.VMDRegistries.TRANSFER.get().defaultBlockState());
-            }
-            int[] bounds = chunkBounds(pasteOrigin, pack.size().getX(), pack.size().getZ());
-            for (int chunkX = bounds[0]; chunkX <= bounds[2]; chunkX++) {
-                for (int chunkZ = bounds[1]; chunkZ <= bounds[3]; chunkZ++) {
-                    created.setChunkForced(chunkX, chunkZ, true);
-                    created.getChunk(chunkX, chunkZ);
-                    FORCED.add(new ChunkPos(chunkX, chunkZ));
-                }
-            }
-            StructurePlaceSettings settings = new StructurePlaceSettings()
-                    .setMirror(Mirror.NONE)
-                    .setRotation(Rotation.NONE)
-                    .setIgnoreEntities(false);
-            template.placeInWorld(created, pasteOrigin, pasteOrigin, settings, created.getRandom(), 2);
-
             Map<WaypointKey, List<BlockPos>> absolute = new LinkedHashMap<>();
-            pack.points().forEach((waypoint, positions) -> {
+            manifest.points().forEach((waypoint, positions) -> {
                 List<BlockPos> moved = new ArrayList<>();
                 for (BlockPos rel : positions) {
-                    moved.add(pasteOrigin.offset(rel));
+                    moved.add(manifest.origin().offset(rel));
                 }
                 absolute.put(waypoint, moved);
             });
             index = absolute;
-            transfer = pack.transfer();
-            VMDieCore.LOGGER.info("[map] import {} volume={} load={}ms level={}ms paste={}ms chunks={} points={}",
-                    mapName, volume, (loadedAt - timerStart) / 1_000_000L, (levelAt - loadedAt) / 1_000_000L,
-                    (System.nanoTime() - levelAt) / 1_000_000L, FORCED.size(), pointCount());
+            transfer = manifest.transfer();
+            VMDieCore.LOGGER.info("[map] import {} volume={} regions={} read={}ms extract={}ms level={}ms points={}",
+                    mapName, volume, regions, (loadedAt - timerStart) / 1_000_000L,
+                    (extractedAt - loadedAt) / 1_000_000L, (levelAt - extractedAt) / 1_000_000L, pointCount());
             return true;
         } finally {
             busy = false;
@@ -184,7 +168,7 @@ public final class MapService {
         return enter(player, MapConsoleData.read(player));
     }
 
-    /** 与 DungeonPool 一致的安全卸载：送走玩家、解除强制加载、移除维度、延迟关闭存储并删目录。 */
+    /** 与 DungeonPool 一致的安全卸载：送走玩家、移除维度、延迟关闭存储并删目录。 */
     public static void destroy() {
         if (level == null) {
             return;
@@ -194,10 +178,6 @@ public final class MapService {
         for (ServerPlayer player : List.copyOf(dying.players())) {
             BaseAnchor.teleportHome(player);
         }
-        for (ChunkPos pos : FORCED) {
-            dying.setChunkForced(pos.x, pos.z, false);
-        }
-        FORCED.clear();
         ResourceKey<Level> key = dying.dimension();
         ((ServerLevelsAccess) server).getLevelsMap().remove(key);
         server.markWorldsDirty();
@@ -224,7 +204,7 @@ public final class MapService {
             return;
         }
         try (var stream = Files.walk(dir)) {
-            stream.sorted(Comparator.reverseOrder()).forEach(path -> {
+            stream.sorted(java.util.Comparator.reverseOrder()).forEach(path -> {
                 try {
                     Files.deleteIfExists(path);
                 } catch (IOException exception) {
