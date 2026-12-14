@@ -21,6 +21,7 @@
   "screen.vmdiecore.delete.confirm": "确认删除",
   "message.vmdiecore.console.created": "已创建地图维度：%s",
   "message.vmdiecore.console.deleted": "已删除地图维度",
+  "message.vmdiecore.map.no_point": "未找到点位 %s，已遣返至基地",
   "message.vmdiecore.escape.used": "紧急逃脱：已回到基地",
   "item.vmdiecore.emergency_escape_device": "紧急逃脱装置",
   "message.vmdiecore.console.no_map": "导入目录里没有地图文件",

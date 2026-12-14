@@ -25,7 +25,6 @@ import java.util.Map;
 
 /** 地图维度服务：建维度、贴地图、建索引、传送。 */
 public final class MapService {
-    private static final BlockPos TARGET_TRANSFER = new BlockPos(0, 64, 0);
     private static final long DAY_TIME = 1000L;
     private static int nextId = 9000;
 
@@ -71,11 +70,12 @@ public final class MapService {
 
         StructureTemplate template = new StructureTemplate();
         template.load(player.server.registryAccess().lookupOrThrow(Registries.BLOCK), pack.structure());
-        // 以中转方块为基准：先在中转坐标放方块，再按「导出时原点相对中转方块」的偏移算粘贴位置。
-        BlockPos offset = pack.transferOffset() == null ? BlockPos.ZERO : pack.transferOffset();
-        BlockPos pasteOrigin = TARGET_TRANSFER.offset(offset);
-        created.setBlockAndUpdate(TARGET_TRANSFER,
-                org.dishanhai.vmdiecore.registry.VMDRegistries.TRANSFER.get().defaultBlockState());
+        // 完全沿用导出时的绝对坐标：中转方块放回原坐标，结构在原坐标位置铺开。
+        BlockPos pasteOrigin = pack.origin();
+        if (pack.transfer() != null) {
+            created.setBlockAndUpdate(pack.transfer(),
+                    org.dishanhai.vmdiecore.registry.VMDRegistries.TRANSFER.get().defaultBlockState());
+        }
         int minChunkX = pasteOrigin.getX() >> 4;
         int minChunkZ = pasteOrigin.getZ() >> 4;
         int maxChunkX = (pasteOrigin.getX() + pack.size().getX()) >> 4;
@@ -101,7 +101,7 @@ public final class MapService {
             absolute.put(waypoint, moved);
         });
         index = absolute;
-        transfer = TARGET_TRANSFER;
+        transfer = pack.transfer();
         return true;
     }
 
@@ -111,15 +111,19 @@ public final class MapService {
             return false;
         }
         level.setDayTime(DAY_TIME);
-        BlockPos drop = transfer == null ? TARGET_TRANSFER : transfer;
+        BlockPos drop = transfer == null ? level.getSharedSpawnPos() : transfer;
         player.teleportTo(level, drop.getX() + 0.5D, drop.getY() + 1.0D, drop.getZ() + 0.5D,
                 player.getYRot(), player.getXRot());
         List<BlockPos> candidates = index.get(key);
-        if (candidates != null && !candidates.isEmpty()) {
-            BlockPos target = candidates.getFirst();
-            player.teleportTo(level, target.getX() + 0.5D, target.getY() + 1.0D, target.getZ() + 0.5D,
-                    player.getYRot(), player.getXRot());
+        if (candidates == null || candidates.isEmpty()) {
+            BaseAnchor.teleportHome(player);
+            player.displayClientMessage(
+                    net.minecraft.network.chat.Component.translatable("message.vmdiecore.map.no_point", key.display()), true);
+            return false;
         }
+        BlockPos target = candidates.getFirst();
+        player.teleportTo(level, target.getX() + 0.5D, target.getY() + 1.0D, target.getZ() + 0.5D,
+                player.getYRot(), player.getXRot());
         return true;
     }
 

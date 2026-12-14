@@ -14,7 +14,7 @@ import java.util.Map;
 
 /** 导出包：结构 NBT + 相对坐标点位索引 + 唯一中转点。 */
 public record MapPackage(String name, CompoundTag structure, Vec3i size,
-                         Map<WaypointKey, List<BlockPos>> points, BlockPos transfer, BlockPos transferOffset) {
+                         Map<WaypointKey, List<BlockPos>> points, BlockPos transfer, BlockPos origin) {
 
     public int pointCount() {
         return points.values().stream().mapToInt(List::size).sum();
@@ -58,7 +58,7 @@ public record MapPackage(String name, CompoundTag structure, Vec3i size,
             double distance = pos.distSqr(origin);
             if (distance < nearestDistance) {
                 nearestDistance = distance;
-                nearestTransfer = pos.subtract(origin);
+                nearestTransfer = pos.immutable();
             }
         }
         return new Collected(points, nearestTransfer);

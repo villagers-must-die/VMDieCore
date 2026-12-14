@@ -21,6 +21,7 @@
   "screen.vmdiecore.delete.confirm": "Delete",
   "message.vmdiecore.console.created": "Created map dimension: %s",
   "message.vmdiecore.console.deleted": "Deleted the map dimension",
+  "message.vmdiecore.map.no_point": "Waypoint %s not found, returned to base",
   "message.vmdiecore.escape.used": "Emergency escape: returned to base",
   "item.vmdiecore.emergency_escape_device": "Emergency Escape Device",
   "message.vmdiecore.console.no_map": "No map files in the import folder",
