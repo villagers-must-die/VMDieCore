@@ -6,7 +6,7 @@ public final class VMDConfig {
     public static final ModConfigSpec SPEC;
     public static final ModConfigSpec.IntValue MAX_DUNGEONS;
     public static final ModConfigSpec.BooleanValue CONSOLE_REQUIRE_OP;
-    public static final ModConfigSpec.IntValue MAP_MAX_VOLUME;
+    public static final ModConfigSpec.IntValue MAP_MAX_CHUNKS;
 
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
@@ -21,9 +21,9 @@ public final class VMDConfig {
                 .define("requireOp", true);
         builder.pop();
         builder.push("map");
-        MAP_MAX_VOLUME = builder
-                .comment("地图导入的方块体积上限，超过直接拒绝，防止导出/导入把主线程拖死")
-                .defineInRange("maxVolume", 1_000_000, 1_000, 16_000_000);
+        MAP_MAX_CHUNKS = builder
+                .comment("单张地图允许覆盖的区块数量上限（.mcmap 按区块导出，不再按方块体积限制）")
+                .defineInRange("maxChunks", 4096, 1, 65536);
         builder.pop();
         SPEC = builder.build();
     }
@@ -36,8 +36,8 @@ public final class VMDConfig {
         return CONSOLE_REQUIRE_OP.get();
     }
 
-    public static int mapMaxVolume() {
-        return MAP_MAX_VOLUME.get();
+    public static int mapMaxChunks() {
+        return MAP_MAX_CHUNKS.get();
     }
 
     private VMDConfig() {

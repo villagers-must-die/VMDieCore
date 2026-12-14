@@ -22,9 +22,13 @@ public final class MapExporter {
         BlockPos origin = new BlockPos(minX, minY, minZ);
         Vec3i size = new Vec3i(maxX - minX + 1, maxY - minY + 1, maxZ - minZ + 1);
         long volume = (long) size.getX() * size.getY() * size.getZ();
-        int cap = org.dishanhai.vmdiecore.config.VMDConfig.mapMaxVolume();
-        if (volume > cap) {
-            throw new IOException("选区体积 " + volume + " 超过上限 " + cap + "，请缩小选区或调大 map.maxVolume");
+        int minChunkX = origin.getX() >> 4;
+        int minChunkZ = origin.getZ() >> 4;
+        int chunkCount = ((origin.getX() + size.getX() - 1) >> 4) - minChunkX + 1;
+        chunkCount *= (((origin.getZ() + size.getZ() - 1) >> 4) - minChunkZ + 1);
+        int cap = org.dishanhai.vmdiecore.config.VMDConfig.mapMaxChunks();
+        if (chunkCount > cap) {
+            throw new IOException("选区覆盖 " + chunkCount + " 个区块，超过上限 " + cap + "，请缩小选区或调大 map.maxChunks");
         }
         long t0 = System.nanoTime();
         MapPackage.Collected collected = MapPackage.collect(level, origin, size);

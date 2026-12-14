@@ -80,9 +80,11 @@ public final class MapService {
             return false;
         }
         long volume = (long) manifest.size().getX() * manifest.size().getY() * manifest.size().getZ();
-        int cap = VMDConfig.mapMaxVolume();
-        if (manifest.size().getX() <= 0 || manifest.size().getY() <= 0 || manifest.size().getZ() <= 0 || volume > cap) {
-            VMDieCore.LOGGER.warn("地图 {} 尺寸非法或过大：{} / 上限 {}", mapName, volume, cap);
+        int cap = VMDConfig.mapMaxChunks();
+        int[] range = chunkBounds(manifest.origin(), manifest.size().getX(), manifest.size().getZ());
+        int chunks = (range[2] - range[0] + 1) * (range[3] - range[1] + 1);
+        if (manifest.size().getX() <= 0 || manifest.size().getY() <= 0 || manifest.size().getZ() <= 0 || chunks > cap) {
+            VMDieCore.LOGGER.warn("地图 {} 尺寸非法或区块数超限：{} / 上限 {}", mapName, chunks, cap);
             return false;
         }
         long loadedAt = System.nanoTime();
