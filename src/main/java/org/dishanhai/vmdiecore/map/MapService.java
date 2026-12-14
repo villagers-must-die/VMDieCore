@@ -70,6 +70,7 @@ public final class MapService {
 
     /** 只创建地图维度并贴图，不传送玩家。 */
     public static boolean create(ServerPlayer player, String mapName) {
+        long timerStart = System.nanoTime();
         if (busy) {
             return false;
         }
@@ -85,10 +86,12 @@ public final class MapService {
             return false;
         }
         long volume = (long) pack.size().getX() * pack.size().getY() * pack.size().getZ();
-        if (pack.size().getX() <= 0 || pack.size().getY() <= 0 || pack.size().getZ() <= 0 || volume > MAX_VOLUME) {
-            VMDieCore.LOGGER.warn("地图 {} 尺寸非法或过大：{}", mapName, volume);
+        int cap = org.dishanhai.vmdiecore.config.VMDConfig.mapMaxVolume();
+        if (pack.size().getX() <= 0 || pack.size().getY() <= 0 || pack.size().getZ() <= 0 || volume > cap) {
+            VMDieCore.LOGGER.warn("地图 {} 尺寸非法或过大：{} / 上限 {}", mapName, volume, cap);
             return false;
         }
+        long loadedAt = System.nanoTime();
         busy = true;
         try {
             destroy();
@@ -108,6 +111,7 @@ public final class MapService {
             created.setDayTime(DAY_TIME);
             level = created;
             currentMap = mapName;
+            long levelAt = System.nanoTime();
 
             StructureTemplate template = new StructureTemplate();
             template.load(player.server.registryAccess().lookupOrThrow(Registries.BLOCK), pack.structure());
@@ -141,6 +145,9 @@ public final class MapService {
             });
             index = absolute;
             transfer = pack.transfer();
+            VMDieCore.LOGGER.info("[map] import {} volume={} load={}ms level={}ms paste={}ms chunks={} points={}",
+                    mapName, volume, (loadedAt - timerStart) / 1_000_000L, (levelAt - loadedAt) / 1_000_000L,
+                    (System.nanoTime() - levelAt) / 1_000_000L, FORCED.size(), pointCount());
             return true;
         } finally {
             busy = false;

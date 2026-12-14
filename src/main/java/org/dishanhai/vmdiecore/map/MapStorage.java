@@ -107,6 +107,14 @@ public final class MapStorage {
         Files.writeString(dir.resolve("map.json"), GSON.toJson(json), StandardCharsets.UTF_8);
     }
 
+    public static long exportBytes(String name) {
+        try {
+            return Files.size(exportDir().resolve(name).resolve("structure.nbt"));
+        } catch (IOException exception) {
+            return -1L;
+        }
+    }
+
     /** 列出导入目录下可用的地图名（含 structure.nbt 的目录）。 */
     public static List<String> listImport() {
         ensureDirs();
