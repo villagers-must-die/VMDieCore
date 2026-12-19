@@ -61,11 +61,27 @@ public final class MapStorage {
         return root().resolve("import");
     }
 
-    /** 启动时就把两个目录建出来，避免「导出前不存在」的困惑。 */
+    /** 启动时就把两个目录建出来，避免「导出前不存在」的困惑；顺带清掉上次异常残留的临时目录。 */
     public static void ensureDirs() {
         try {
             Files.createDirectories(exportDir());
             Files.createDirectories(importDir());
+            try (var stream = Files.list(exportDir())) {
+                stream.filter(path -> path.getFileName().toString().endsWith(".tmp"))
+                        .filter(Files::isDirectory)
+                        .forEach(path -> {
+                            try (var walk = Files.walk(path)) {
+                                walk.sorted(java.util.Comparator.reverseOrder())
+                                        .forEach(p -> {
+                                            try {
+                                                Files.deleteIfExists(p);
+                                            } catch (IOException ignored) {
+                                            }
+                                        });
+                            } catch (IOException ignored) {
+                            }
+                        });
+            }
             VMDieCore.LOGGER.info("地图目录：{}", root().toAbsolutePath());
         } catch (IOException exception) {
             VMDieCore.LOGGER.warn("创建地图目录失败：{}", root().toAbsolutePath(), exception);

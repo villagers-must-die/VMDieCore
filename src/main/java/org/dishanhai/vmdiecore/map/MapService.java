@@ -170,6 +170,22 @@ public final class MapService {
         return enter(player, MapConsoleData.read(player));
     }
 
+    /** 服务器停止时清理临时地图维度，避免留下无人认领的维度目录。 */
+    public static void shutdown() {
+        if (level == null) {
+            return;
+        }
+        DungeonLevel dying = level;
+        MinecraftServer server = dying.getServer();
+        ResourceKey<Level> key = dying.dimension();
+        ((ServerLevelsAccess) server).getLevelsMap().remove(key);
+        level = null;
+        index = Map.of();
+        transfer = null;
+        currentMap = null;
+        release(server, dying, key);
+    }
+
     /** 与 DungeonPool 一致的安全卸载：送走玩家、移除维度、延迟关闭存储并删目录。 */
     public static void destroy() {
         if (level == null) {

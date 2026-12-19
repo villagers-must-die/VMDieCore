@@ -36,6 +36,7 @@ public class VMDieCore {
         modEventBus.addListener(org.dishanhai.vmdiecore.map.MapNetwork::register);
         org.dishanhai.vmdiecore.map.MapStorage.ensureDirs();
         gameBus.addListener((ServerStartedEvent event) -> DungeonPool.restore(event.getServer()));
+        gameBus.addListener((ServerStoppedEvent event) -> org.dishanhai.vmdiecore.map.MapService.shutdown());
         gameBus.addListener((ServerStoppedEvent event) -> DungeonPool.clearAll());
         MonsterPerspective.initialize(modEventBus, modContainer);
     }
