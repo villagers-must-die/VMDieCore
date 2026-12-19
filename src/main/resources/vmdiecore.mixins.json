@@ -6,7 +6,14 @@
   "mixins": [
     "ServerLevelsAccess",
     "MetalScaffoldingCollisionMixin",
-    "MBDMachineBlockMixin"
+    "MBDMachineBlockMixin",
+    "GolemAmbientSoundMixin",
+    "GolemHurtSoundMixin",
+    "GolemStepSoundMixin",
+    "MetalGolemSoundMixin",
+    "HumanoidGolemSoundMixin",
+    "GolemDeathLootMixin",
+    "GolemHolderMixin"
   ],
   "injectors": {
     "defaultRequire": 1

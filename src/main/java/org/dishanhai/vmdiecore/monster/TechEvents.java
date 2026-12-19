@@ -32,13 +32,15 @@ public final class TechEvents {
     }
     @SubscribeEvent public void rightClick(PlayerInteractEvent.RightClickItem e){
         Player p=e.getEntity();ItemStack stack=e.getItemStack();
-        // Main-hand empty interaction can arrive before the off-hand item; handle each only once.
-        if(stack.is(Items.GLASS_BOTTLE) && Race.hasTech(p,Race.ARTHROPOD)){
+        // Technology no longer gates item use; only crafting recipes are restricted.
+        if(stack.is(Items.GLASS_BOTTLE)){
             if(!p.level().isClientSide && !p.getCooldowns().isOnCooldown(Items.GLASS_BOTTLE)){
                 stack.shrink(1);RaceEvents.give(p,MonsterPerspective.VENOM.toStack());p.getCooldowns().addCooldown(Items.GLASS_BOTTLE,10);
+                p.level().playSound(null,p.blockPosition(),net.minecraft.sounds.SoundEvents.GENERIC_DRINK,
+                        net.minecraft.sounds.SoundSource.PLAYERS,1.0F,1.0F);
             }
             e.setCanceled(true);e.setCancellationResult(InteractionResult.SUCCESS);
-        }else if(e.getHand()==InteractionHand.OFF_HAND && Race.hasTech(p,Race.ENDERMAN) && isKnife(stack)){
+        }else if(e.getHand()==InteractionHand.OFF_HAND && isKnife(stack)){
             if(!p.level().isClientSide && !p.getCooldowns().isOnCooldown(stack.getItem())){
                 if(p.getHealth()<=2){RaceEvents.message(p,"monsterperspective.message.tech_0");}
                 else if(p.hurt(p.damageSources().generic(),2)){RaceEvents.give(p,new ItemStack(Items.ENDER_PEARL));p.getCooldowns().addCooldown(stack.getItem(),20);}
@@ -48,27 +50,24 @@ public final class TechEvents {
     }
     public static boolean isKnife(ItemStack s){return s.is(ItemTags.SWORDS) || s.is(net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM,net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("c","tools/knife")))
         || net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(s.getItem()).getPath().contains("knife");}
+    @SubscribeEvent public void golemTick(net.neoforged.neoforge.event.tick.EntityTickEvent.Post e){
+        if(e.getEntity() instanceof LivingEntity living)Integration.golemTick(living);
+    }
     @SubscribeEvent public void kill(LivingDeathEvent e){
         if(e.getEntity().level().isClientSide)return;
+        // A cursed golem parts golem retaliates even when its bone parts revive it right after.
+        Integration.tryCurseKill(e);
         if(Integration.tryRevive(e))return;
         LivingEntity victim=e.getEntity();
-        if(!(e.getSource().getEntity() instanceof Player p) || !Race.hasTech(p,Race.SKELETON))return;
+        if(!(e.getSource().getEntity() instanceof Player p))return;
         if(!(victim instanceof Villager || victim instanceof AbstractIllager || victim instanceof Pig || victim instanceof Cow || victim instanceof Sheep))return;
         for(int i=0;i<p.getInventory().getContainerSize();i++){
             ItemStack s=p.getInventory().getItem(i);if(s.is(MonsterPerspective.SOUL_BOTTLE)){
-                s.shrink(1);RaceEvents.give(p,MonsterPerspective.FULL_SOUL.toStack());RaceEvents.message(p,"monsterperspective.message.tech_1");break;
+                s.shrink(1);RaceEvents.give(p,MonsterPerspective.FULL_SOUL.toStack());RaceEvents.message(p,"monsterperspective.message.tech_1");
+                p.level().playSound(null,victim.blockPosition(),net.minecraft.sounds.SoundEvents.SCULK_SHRIEKER_BREAK,
+                        net.minecraft.sounds.SoundSource.BLOCKS,1.0F,1.0F);
+                break;
             }
         }
-    }
-    public static Race required(ItemStack stack){
-        var id=net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem());
-        if(id.getNamespace().equals("enderio") && (id.getPath().equals("travel_anchor") || id.getPath().equals("staff_of_travelling")))return Race.ENDERMAN;
-        if(id.getNamespace().equals(MonsterPerspective.ID)){
-            String path=id.getPath();if(path.startsWith("silk_") || path.equals("venom_bottle"))return Race.ARTHROPOD;
-            if(path.equals("flesh_part"))return Race.ZOMBIE;
-            if(path.contains("soul") || path.equals("bone_part"))return Race.SKELETON;
-            if(path.contains("pearl") || path.equals("teleport_scroll"))return Race.ENDERMAN;
-        }
-        return Integration.materialTech(stack);
     }
 }

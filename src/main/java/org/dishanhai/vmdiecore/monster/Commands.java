@@ -9,7 +9,9 @@ import static net.minecraft.commands.Commands.*;
 
 public final class Commands {
     @SubscribeEvent public void register(RegisterCommandsEvent e){
-        e.getDispatcher().register(literal("monster").executes(c->{var p=c.getSource().getPlayerOrException();PacketDistributor.sendToPlayer(p,Network.packet(p,true));return 1;})
+        e.getDispatcher().register(literal("monster").executes(c->{var p=c.getSource().getPlayerOrException();
+                if(!RaceEvents.mayEditRace(p)){c.getSource().sendFailure(Component.translatable("monsterperspective.message.no_permission"));return 0;}
+                PacketDistributor.sendToPlayer(p,Network.packet(p,true));return 1;})
             .then(literal("status").executes(c->{
                 var p=c.getSource().getPlayerOrException();var eyes=net.minecraft.core.BlockPos.containing(p.getX(),p.getEyeY(),p.getZ());var race=Race.of(p);
                 var status=Component.translatable("monsterperspective.command.status",

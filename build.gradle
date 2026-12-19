@@ -88,7 +88,7 @@ neoForge {
                 systemProperty 'vmdiecore.clientSmokeTest', 'true'
             }
             // Comma-separated list of namespaces to load gametests from. Empty = all namespaces.
-            systemProperty 'neoforge.enabledGameTestNamespaces', "${project.mod_id},monsterperspective"
+            systemProperty 'neoforge.enabledGameTestNamespaces', "${project.mod_id},vmd"
         }
 
         server {
@@ -111,7 +111,7 @@ neoForge {
         gameTestServer {
             type = "gameTestServer"
             gameDirectory = file('run-test')
-            systemProperty 'neoforge.enabledGameTestNamespaces', "${project.mod_id},monsterperspective"
+            systemProperty 'neoforge.enabledGameTestNamespaces', "${project.mod_id},vmd"
         }
 
         data {

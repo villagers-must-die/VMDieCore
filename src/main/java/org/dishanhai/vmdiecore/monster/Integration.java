@@ -17,6 +17,18 @@ public final class Integration {
     }
     public static Race materialTech(ItemStack s){return ModList.get().isLoaded("modulargolems")?GolemsBridge.materialTech(s):null;}
     public static boolean tryRevive(LivingDeathEvent e){return ModList.get().isLoaded("modulargolems") && GolemsBridge.revive(e);}
+    /** A golem carrying the cursed material drags its non-player killer down when it dies. */
+    public static boolean tryCurseKill(LivingDeathEvent e){return ModList.get().isLoaded("modulargolems") && GolemsBridge.curseKill(e);}
+    /**
+     * Golems retrieved into an item keep their zero health, and a freshly deployed zero health
+     * entity never dies on its own, so it would sit in a dying state until the cooldown ran out.
+     * Resolve it right away instead: revive when the cooldown allows it, otherwise let it die.
+     */
+    public static void golemTick(LivingEntity entity){if(ModList.get().isLoaded("modulargolems"))GolemsBridge.golemTick(entity);}
+    /** True when the filled soul bottle is worn in any curio slot; drives the soul-speed particles. */
+    public static boolean hasSoulCharm(Player p){
+        return ModList.get().isLoaded("curios") && CuriosBridge.equipped(p);
+    }
 
     private static final class GolemsBridge {
         static Race materialTech(ItemStack s){
@@ -25,6 +37,26 @@ public final class Integration {
         }
         static boolean has(dev.xkmc.modulargolems.content.entity.common.AbstractGolemEntity<?,?> g,String material){
             return g.getMaterials().stream().anyMatch(m->m.id().equals(MonsterPerspective.id(material)));
+        }
+        static boolean curseKill(LivingDeathEvent e){            if(!(e.getEntity() instanceof dev.xkmc.modulargolems.content.entity.common.AbstractGolemEntity<?,?> golem))return false;
+            if(!has(golem,"cursed"))return false;
+            if(!(e.getSource().getEntity() instanceof LivingEntity killer))return false;
+            if(killer instanceof Player || killer==golem || killer.isDeadOrDying())return false;
+            killer.kill();
+            return true;
+        }
+        static void golemTick(LivingEntity entity){
+            if(!(entity instanceof dev.xkmc.modulargolems.content.entity.common.AbstractGolemEntity<?,?> golem))return;
+            if(golem.level().isClientSide||golem.isRemoved())return;
+            if(golem.tickCount>20||golem.getHealth()>0)return;
+            if(!has(golem,"bone"))return;
+            long now=golem.level().getGameTime();
+            if(now>=golem.getPersistentData().getLong("mp_bone_after")){
+                golem.setHealth(golem.getMaxHealth());golem.clearFire();golem.invulnerableTime=40;
+                golem.getPersistentData().putLong("mp_bone_after",now+20L*MonsterPerspective.BONE_COOLDOWN.get());
+            }else{
+                golem.die(golem.damageSources().genericKill());
+            }
         }
         static boolean revive(LivingDeathEvent e){
             LivingEntity entity=e.getEntity();long now=entity.level().getGameTime();
@@ -48,13 +80,20 @@ public final class Integration {
         }
     }
     public static final class CuriosBridge {
+        static boolean equipped(Player p){
+            return top.theillusivec4.curios.api.CuriosApi.getCuriosInventory(p).map(inv->{
+                var handler=inv.getEquippedCurios();
+                for(int i=0;i<handler.getSlots();i++)
+                    if(handler.getStackInSlot(i).is(MonsterPerspective.FULL_SOUL.get()))return true;
+                return false;
+            }).orElse(false);
+        }
         static void register(){
             top.theillusivec4.curios.api.CuriosApi.registerCurio(MonsterPerspective.FULL_SOUL.get(),new top.theillusivec4.curios.api.type.capability.ICurioItem(){
                 @Override public void curioTick(top.theillusivec4.curios.api.SlotContext context,ItemStack s){
                     if(context.entity() instanceof Player p && !p.level().isClientSide){
                         var a=p.getAttribute(Attributes.MOVEMENT_SPEED);var id=MonsterPerspective.id("soul_speed");
-                        if(a!=null && Race.hasTech(p,Race.SKELETON) && !a.hasModifier(id))a.addTransientModifier(new AttributeModifier(id,0.5,AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
-                        if(a!=null && !Race.hasTech(p,Race.SKELETON))a.removeModifier(id);
+                        if(a!=null && !a.hasModifier(id))a.addTransientModifier(new AttributeModifier(id,0.5,AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
                     }
                 }
                 @Override public void onUnequip(top.theillusivec4.curios.api.SlotContext context,ItemStack next,ItemStack prev){
