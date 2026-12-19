@@ -9,7 +9,7 @@ import java.util.List;
 
 /** 把选区导出成 .mcmap v2（ZIP + manifest + region + entities + poi）。 */
 public final class MapExporter {
-    public record Result(String name, Vec3i size, int groups, int points, boolean hasTransfer,
+    public record Result(String name, BlockPos origin, Vec3i size, int groups, int points, boolean hasTransfer,
                          int chunks, int regions, int entities, int pois) {
     }
 
@@ -43,7 +43,7 @@ public final class MapExporter {
                 written.entities(), written.pois(), points, collected.transfer() != null,
                 (t1 - t0) / 1_000_000L, (t2 - t1) / 1_000_000L, (t2 - t0) / 1_000_000L,
                 written.bytes(), written.uncompressedBytes());
-        return new Result(name, size, collected.points().size(), points, collected.transfer() != null,
+        return new Result(name, origin, size, collected.points().size(), points, collected.transfer() != null,
                 written.chunks(), written.regions(), written.entities(), written.pois());
     }
 

@@ -10,6 +10,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import org.dishanhai.vmdiecore.map.MapExporter;
+import org.dishanhai.vmdiecore.map.MapService;
 
 import java.io.IOException;
 
@@ -38,6 +39,15 @@ public final class MapCommands {
                     + "，按完整区块柱保存），区块 " + result.chunks() + "，实体 " + result.entities()
                     + "，POI " + result.pois() + "，点位组 " + result.groups() + "，点位 " + result.points()
                     + "，中转点 " + (result.hasTransfer() ? "已记录" : "缺失")), false);
+            if (result.points() == 0 || !result.hasTransfer()) {
+                int[] bounds = MapService.chunkBounds(result.origin(), result.size().getX(), result.size().getZ());
+                String missing = (result.points() == 0 && !result.hasTransfer()) ? "点位方块和中转方块"
+                        : (result.points() == 0 ? "点位方块" : "中转方块");
+                source.sendSystemMessage(Component.literal("提示：本次未识别到" + missing + "。选区覆盖的完整区块柱为方块 x="
+                        + bounds[0] * 16 + ".." + ((bounds[2] + 1) * 16 - 1) + "、z="
+                        + bounds[1] * 16 + ".." + ((bounds[3] + 1) * 16 - 1)
+                        + "（Y 不限），点位/中转方块必须位于该 X/Z 范围内，请核对坐标后重新导出。"));
+            }
             return 1;
         } catch (IOException exception) {
             source.sendFailure(Component.literal("导出失败：" + exception.getMessage()));
