@@ -421,6 +421,22 @@ public final class MonsterGameTests {
         int[] cross=org.dishanhai.vmdiecore.map.MapService.chunkBounds(new net.minecraft.core.BlockPos(15,64,15),16,16);
         h.assertTrue(cross[2]==1&&cross[3]==1,"region crossing the boundary reaches chunk 1");h.succeed();
     }
+    @GameTest(template="empty") public static void dayCycleRates(GameTestHelper h){
+        var d=org.dishanhai.vmdiecore.day.DayCycle.class;
+        h.assertTrue(org.dishanhai.vmdiecore.day.DayCycle.appliesTo(h.getLevel())==false,"Non vmd dimensions are not affected");
+        double halfDay=org.dishanhai.vmdiecore.day.DayCycle.rateAt(1000,0.5);
+        double halfNight=org.dishanhai.vmdiecore.day.DayCycle.rateAt(13000,0.5);
+        h.assertTrue(Math.abs(halfDay-1.0)<1e-9&&Math.abs(halfNight-1.0)<1e-9,"0.5 equals vanilla rates");
+        double day09=org.dishanhai.vmdiecore.day.DayCycle.rateAt(1000,0.9);
+        double night09=org.dishanhai.vmdiecore.day.DayCycle.rateAt(13000,0.9);
+        h.assertTrue(Math.abs(12000/day09-21600)<1e-6,"0.9 day lasts 21600 ticks");
+        h.assertTrue(Math.abs(12000/night09-2400)<1e-6,"0.9 night lasts 2400 ticks");
+        double day02=org.dishanhai.vmdiecore.day.DayCycle.rateAt(1000,0.2);
+        double night02=org.dishanhai.vmdiecore.day.DayCycle.rateAt(13000,0.2);
+        h.assertTrue(Math.abs(12000/day02-4800)<1e-6,"0.2 day lasts 4800 ticks");
+        h.assertTrue(Math.abs(12000/night02-19200)<1e-6,"0.2 night lasts 19200 ticks");
+        h.assertTrue(Math.abs(12000/day09+12000/night09-24000)<1e-6,"Full day stays 24000 ticks");h.succeed();
+    }
     @GameTest(template="empty") public static void golemDoesNotRefundMaterials(GameTestHelper h){
         if(!net.neoforged.fml.ModList.get().isLoaded("modulargolems")){h.succeed();return;}
         var level=h.getLevel();var owner=serverPlayer(h,Race.ZOMBIE);

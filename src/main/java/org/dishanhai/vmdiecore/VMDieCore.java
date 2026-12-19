@@ -33,6 +33,10 @@ public class VMDieCore {
         gameBus.addListener(DungeonDefinitions::onAddReload);
         gameBus.addListener(DungeonCommands::register);
         gameBus.addListener(org.dishanhai.vmdiecore.command.MapCommands::register);
+        gameBus.addListener(org.dishanhai.vmdiecore.command.DayCommands::register);
+        gameBus.addListener(org.dishanhai.vmdiecore.day.DayCycle::onServerStarted);
+        gameBus.addListener(org.dishanhai.vmdiecore.day.DayCycle::onServerStopped);
+        gameBus.addListener(org.dishanhai.vmdiecore.day.DayCycle::onServerTick);
         modEventBus.addListener(org.dishanhai.vmdiecore.map.MapNetwork::register);
         org.dishanhai.vmdiecore.map.MapStorage.ensureDirs();
         gameBus.addListener((ServerStartedEvent event) -> DungeonPool.restore(event.getServer()));
