@@ -58,7 +58,7 @@ public class MapConsoleScreen extends Screen {
     }
 
     private void delete() {
-        net.minecraft.client.Minecraft.getInstance().setScreen(new ConfirmDeleteScreen(this));
+        net.minecraft.client.Minecraft.getInstance().setScreen(new ConfirmDeleteScreen(this, data.pos()));
     }
 
     private Component selectLabel() {
@@ -85,7 +85,7 @@ public class MapConsoleScreen extends Screen {
         int b = parseInt(fieldB.getValue());
         String tag = fieldTag.getValue().trim();
         net.minecraft.client.Minecraft.getInstance().setScreen(
-                new ConfirmCreateScreen(this, new MapNetwork.ConfirmConsole(selected, a, b, tag)));
+                new ConfirmCreateScreen(this, new MapNetwork.ConfirmConsole(selected, a, b, tag, data.pos())));
     }
 
     private static int parseInt(String value) {

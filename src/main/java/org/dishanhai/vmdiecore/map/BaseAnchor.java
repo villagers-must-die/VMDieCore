@@ -30,7 +30,7 @@ public final class BaseAnchor {
         return player.getPersistentData().getBoolean(SET);
     }
 
-    /** 有记录就回基地方块，没有就回主世界出生点。 */
+    /** 有记录就回基地方块（落点做安全校验），没有就回主世界出生点。 */
     public static boolean teleportHome(ServerPlayer player) {
         var data = player.getPersistentData();
         if (data.getBoolean(SET)) {
@@ -38,14 +38,21 @@ public final class BaseAnchor {
             ServerLevel level = id == null ? null : player.server.getLevel(ResourceKey.create(Registries.DIMENSION, id));
             if (level != null) {
                 BlockPos pos = new BlockPos(data.getInt(X), data.getInt(Y), data.getInt(Z));
-                player.teleportTo(level, pos.getX() + 0.5D, pos.getY() + 1.0D, pos.getZ() + 0.5D,
-                        player.getYRot(), player.getXRot());
-                return true;
+                BlockPos safe = SafePos.find(level, pos.above());
+                if (safe != null) {
+                    player.teleportTo(level, safe.getX() + 0.5D, safe.getY(), safe.getZ() + 0.5D,
+                            player.getYRot(), player.getXRot());
+                    return true;
+                }
             }
         }
         ServerLevel overworld = player.server.overworld();
-        BlockPos spawn = overworld.getSharedSpawnPos();
-        player.teleportTo(overworld, spawn.getX() + 0.5D, spawn.getY() + 1.0D, spawn.getZ() + 0.5D,
+        BlockPos spawn = overworld.getSharedSpawnPos().above();
+        BlockPos safe = SafePos.find(overworld, spawn);
+        if (safe == null) {
+            safe = spawn;
+        }
+        player.teleportTo(overworld, safe.getX() + 0.5D, safe.getY(), safe.getZ() + 0.5D,
                 player.getYRot(), player.getXRot());
         return false;
     }

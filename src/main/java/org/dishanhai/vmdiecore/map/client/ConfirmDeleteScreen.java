@@ -11,10 +11,12 @@ import org.dishanhai.vmdiecore.map.MapNetwork;
 /** 删除地图维度的二次确认弹窗。 */
 public class ConfirmDeleteScreen extends Screen {
     private final Screen parent;
+    private final net.minecraft.core.BlockPos pos;
 
-    public ConfirmDeleteScreen(Screen parent) {
+    public ConfirmDeleteScreen(Screen parent, net.minecraft.core.BlockPos pos) {
         super(Component.translatable("screen.vmdiecore.delete.title"));
         this.parent = parent;
+        this.pos = pos;
     }
 
     @Override
@@ -22,7 +24,7 @@ public class ConfirmDeleteScreen extends Screen {
         int centerX = width / 2;
         int top = height / 2 - 10;
         addRenderableWidget(Button.builder(Component.translatable("screen.vmdiecore.delete.confirm"), button -> {
-            PacketDistributor.sendToServer(new MapNetwork.DeleteConsole());
+            PacketDistributor.sendToServer(new MapNetwork.DeleteConsole(pos));
             onClose();
         }).bounds(centerX - 105, top, 100, 20).build());
         addRenderableWidget(Button.builder(Component.translatable("screen.vmdiecore.cancel"), button -> onClose())

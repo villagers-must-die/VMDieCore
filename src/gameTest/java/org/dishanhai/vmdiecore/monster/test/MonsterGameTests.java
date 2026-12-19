@@ -437,6 +437,82 @@ public final class MonsterGameTests {
         h.assertTrue(Math.abs(12000/night02-19200)<1e-6,"0.2 night lasts 19200 ticks");
         h.assertTrue(Math.abs(12000/day09+12000/night09-24000)<1e-6,"Full day stays 24000 ticks");h.succeed();
     }
+    @GameTest(template="empty") public static void mapManifestRoundTrip(GameTestHelper h){
+        var origin=new net.minecraft.core.BlockPos(0,64,0);
+        var size=new net.minecraft.core.Vec3i(16,16,16);
+        var points=new java.util.LinkedHashMap<org.dishanhai.vmdiecore.map.WaypointKey,java.util.List<net.minecraft.core.BlockPos>>();
+        points.put(new org.dishanhai.vmdiecore.map.WaypointKey(1,2,"a"),java.util.List.of(new net.minecraft.core.BlockPos(3,4,5)));
+        var manifest=new org.dishanhai.vmdiecore.map.McmapManifest(2,"mcmap","1.21.1",3955,origin,size,origin,size,
+                0,0,0,0,-64,320,points,new net.minecraft.core.BlockPos(8,65,8),
+                java.util.List.of(new org.dishanhai.vmdiecore.map.McmapManifest.FileEntry("region/r.0.0.mca",10L,"00")));
+        try{
+            var back=org.dishanhai.vmdiecore.map.McmapManifest.fromJson(manifest.toJson());
+            h.assertTrue(back.formatVersion()==2,"format version kept");
+            h.assertTrue(back.minBlockY()==-64&&back.maxBlockYExclusive()==320,"snapshot height kept");
+            h.assertTrue(back.files().size()==1&&"00".equals(back.files().getFirst().sha256()),"files kept");
+            h.assertTrue(back.points().size()==1&&back.pointCount()==1,"points kept");
+            h.assertTrue(back.transfer()!=null&&back.transfer().getY()==65,"transfer kept");
+            h.assertTrue(back.minChunkX()==0&&back.maxChunkZ()==0,"chunk bounds kept");
+        }catch(Exception ex){throw new RuntimeException(ex);}
+        h.succeed();
+    }
+    private static String testSha256(byte[] bytes) throws Exception {
+        return org.dishanhai.vmdiecore.map.McmapReader.hex(java.security.MessageDigest.getInstance("SHA-256").digest(bytes));
+    }
+    private static void testZip(java.nio.file.Path file,java.util.List<String> names,java.util.List<byte[]> contents) throws Exception {
+        try(java.util.zip.ZipOutputStream zip=new java.util.zip.ZipOutputStream(java.nio.file.Files.newOutputStream(file))){
+            for(int i=0;i<names.size();i++){zip.putNextEntry(new java.util.zip.ZipEntry(names.get(i)));zip.write(contents.get(i));zip.closeEntry();}
+        }
+    }
+    private static org.dishanhai.vmdiecore.map.McmapManifest testManifest(int version,byte[] region) throws Exception {
+        var origin=new net.minecraft.core.BlockPos(0,64,0);
+        var size=new net.minecraft.core.Vec3i(16,16,16);
+        var files=version>=2?java.util.List.of(new org.dishanhai.vmdiecore.map.McmapManifest.FileEntry("region/r.0.0.mca",region.length,testSha256(region))):java.util.List.<org.dishanhai.vmdiecore.map.McmapManifest.FileEntry>of();
+        return new org.dishanhai.vmdiecore.map.McmapManifest(version,"mcmap","1.21.1",3955,origin,size,origin,size,0,0,0,0,-64,320,java.util.Map.of(),null,files);
+    }
+    @GameTest(template="empty") public static void mapArchiveValidation(GameTestHelper h){
+        java.nio.file.Path dir=null;
+        try{
+            dir=java.nio.file.Files.createTempDirectory("vmdmap-test");
+            byte[] region=new byte[]{1,2,3,4,5};
+            var manifest=testManifest(2,region);
+            var gson=new com.google.gson.Gson();
+            String manifestJson=gson.toJson(manifest.toJson());
+            java.nio.file.Path good=dir.resolve("good.mcmap");
+            testZip(good,java.util.List.of("manifest.json","region/r.0.0.mca"),java.util.List.of(manifestJson.getBytes(java.nio.charset.StandardCharsets.UTF_8),region));
+            var validated=org.dishanhai.vmdiecore.map.McmapReader.validate(good);
+            h.assertTrue(validated.formatVersion()==2,"valid mcmap validates");
+            java.nio.file.Path bad=dir.resolve("bad.mcmap");
+            testZip(bad,java.util.List.of("manifest.json","region/r.0.0.mca"),java.util.List.of(manifestJson.getBytes(java.nio.charset.StandardCharsets.UTF_8),new byte[]{1,2,3,4,6}));
+            boolean rejected=false;
+            try{org.dishanhai.vmdiecore.map.McmapReader.validate(bad);}catch(java.io.IOException ex){rejected=true;}
+            h.assertTrue(rejected,"tampered region is rejected");
+            java.nio.file.Path evil=dir.resolve("evil.mcmap");
+            testZip(evil,java.util.List.of("manifest.json","../evil.mca"),java.util.List.of(manifestJson.getBytes(java.nio.charset.StandardCharsets.UTF_8),region));
+            rejected=false;
+            try{org.dishanhai.vmdiecore.map.McmapReader.validate(evil);}catch(java.io.IOException ex){rejected=true;}
+            h.assertTrue(rejected,"path traversal entry rejected");
+            var unknownManifest=testManifest(3,region);
+            java.nio.file.Path unknown=dir.resolve("unknown.mcmap");
+            testZip(unknown,java.util.List.of("manifest.json","region/r.0.0.mca"),java.util.List.of(gson.toJson(unknownManifest.toJson()).getBytes(java.nio.charset.StandardCharsets.UTF_8),region));
+            rejected=false;
+            try{org.dishanhai.vmdiecore.map.McmapReader.validate(unknown);}catch(java.io.IOException ex){rejected=true;}
+            h.assertTrue(rejected,"unknown formatVersion rejected");
+            java.nio.file.Path missing=dir.resolve("missing.mcmap");
+            testZip(missing,java.util.List.of("manifest.json"),java.util.List.of(manifestJson.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+            rejected=false;
+            try{org.dishanhai.vmdiecore.map.McmapReader.validate(missing);}catch(java.io.IOException ex){rejected=true;}
+            h.assertTrue(rejected,"missing region rejected");
+            var legacy=testManifest(1,region);
+            java.nio.file.Path legacyFile=dir.resolve("legacy.mcmap");
+            testZip(legacyFile,java.util.List.of("manifest.json","region/r.0.0.mca"),java.util.List.of(gson.toJson(legacy.toJson()).getBytes(java.nio.charset.StandardCharsets.UTF_8),region));
+            var legacyValidated=org.dishanhai.vmdiecore.map.McmapReader.validate(legacyFile);
+            h.assertTrue(legacyValidated.legacy()&&legacyValidated.formatVersion()==1,"legacy v1 accepted");
+        }catch(Exception ex){throw new RuntimeException(ex);}finally{
+            if(dir!=null){try(var walk=java.nio.file.Files.walk(dir)){walk.sorted(java.util.Comparator.reverseOrder()).forEach(p->{try{java.nio.file.Files.deleteIfExists(p);}catch(Exception ignored){}});}catch(Exception ignored){}}
+        }
+        h.succeed();
+    }
     @GameTest(template="empty") public static void golemDoesNotRefundMaterials(GameTestHelper h){
         if(!net.neoforged.fml.ModList.get().isLoaded("modulargolems")){h.succeed();return;}
         var level=h.getLevel();var owner=serverPlayer(h,Race.ZOMBIE);

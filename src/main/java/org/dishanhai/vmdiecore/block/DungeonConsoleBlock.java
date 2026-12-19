@@ -32,7 +32,7 @@ public class DungeonConsoleBlock extends Block implements EntityBlock {
             return InteractionResult.FAIL;
         }
         if (player instanceof ServerPlayer serverPlayer) {
-            org.dishanhai.vmdiecore.map.MapNetwork.openConsole(serverPlayer);
+            org.dishanhai.vmdiecore.map.MapNetwork.openConsole(serverPlayer, pos);
         }
         return InteractionResult.SUCCESS;
     }

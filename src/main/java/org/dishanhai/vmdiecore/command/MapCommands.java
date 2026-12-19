@@ -35,7 +35,8 @@ public final class MapCommands {
             MapExporter.Result result = MapExporter.export(level, from, to, name);
             source.sendSuccess(() -> Component.literal("已导出 " + result.name()
                     + "（" + result.size().getX() + "×" + result.size().getY() + "×" + result.size().getZ()
-                    + "），点位组 " + result.groups() + "，点位 " + result.points()
+                    + "，按完整区块柱保存），区块 " + result.chunks() + "，实体 " + result.entities()
+                    + "，POI " + result.pois() + "，点位组 " + result.groups() + "，点位 " + result.points()
                     + "，中转点 " + (result.hasTransfer() ? "已记录" : "缺失")), false);
             return 1;
         } catch (IOException exception) {
