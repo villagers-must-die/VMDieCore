@@ -55,6 +55,31 @@ public final class MonsterGameTests {
         }
         h.succeed();
     }
+    @GameTest(template="empty") public static void newPlayersDefaultToZombie(GameTestHelper h){
+        var p=serverPlayer(h,Race.ZOMBIE);p.getPersistentData().remove("mp_race");p.getPersistentData().remove("mp_change_after");
+        new RaceEvents().login(new net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent(p));
+        h.assertTrue(Race.of(p)==Race.ZOMBIE,"Players without a race default to zombie on login");
+        p.getPersistentData().putString("mp_race",Race.SKELETON.id());
+        new RaceEvents().login(new net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent(p));
+        h.assertTrue(Race.of(p)==Race.SKELETON,"Existing race is not overwritten on login");h.succeed();
+    }
+    @GameTest(template="empty") public static void raceCommandNames(GameTestHelper h){
+        h.assertTrue(Race.parse("zombie")==Race.ZOMBIE && Race.parse("skeleton")==Race.SKELETON && Race.parse("enderman")==Race.ENDERMAN,"Vanilla race command names resolve");
+        h.assertTrue(Race.parse("spider")==Race.ARTHROPOD && Race.parse("arthropod")==Race.ARTHROPOD,"Spider aliases resolve");
+        h.assertTrue(Race.parse("vesperis")==Race.VAMPIRE && Race.parse("vampire")==Race.VAMPIRE,"Vesperis aliases resolve");
+        h.assertTrue(Race.ARTHROPOD.commandId().equals("spider") && Race.VAMPIRE.commandId().equals("vesperis"),"Command names are spider and vesperis");
+        h.assertTrue(Race.parse("dragon")==null,"Unknown race is rejected");h.succeed();
+    }
+    @GameTest(template="empty") public static void vmdraceCommandSetsRace(GameTestHelper h){
+        var p=serverPlayer(h,Race.ZOMBIE);
+        var source=p.createCommandSourceStack();
+        h.getLevel().getServer().getCommands().performPrefixedCommand(source,"vmdrace spider");
+        h.assertTrue(Race.of(p)==Race.ARTHROPOD,"vmdrace sets the spider race directly");
+        h.getLevel().getServer().getCommands().performPrefixedCommand(source,"vmdrace vesperis");
+        h.assertTrue(Race.of(p)==Race.VAMPIRE,"vmdrace accepts vesperis");
+        h.getLevel().getServer().getCommands().performPrefixedCommand(source,"vmdrace dragon");
+        h.assertTrue(Race.of(p)==Race.VAMPIRE,"Unknown race leaves the race unchanged");h.succeed();
+    }
     private static Player player(GameTestHelper h,Race race){
         Player p=h.makeMockPlayer(GameType.SURVIVAL);p.getPersistentData().putString("mp_race",race.id());RaceEvents.applyAttributes(p);p.refreshDimensions();p.setHealth(p.getMaxHealth());return p;
     }

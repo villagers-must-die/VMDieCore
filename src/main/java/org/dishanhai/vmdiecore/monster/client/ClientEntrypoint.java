@@ -23,7 +23,8 @@ import org.lwjgl.glfw.GLFW;
 
 @Mod(value=VMDieCore.MOD_ID,dist=Dist.CLIENT)
 public final class ClientEntrypoint {
-    public static final KeyMapping ARCHIVE=new KeyMapping("key.monsterperspective.archive",InputConstants.Type.KEYSYM,GLFW.GLFW_KEY_O,"key.categories.monsterperspective");
+    /** Unbound by default; players can assign a key in the vanilla Controls screen if they want the archive. */
+    public static final KeyMapping ARCHIVE=new KeyMapping("key.monsterperspective.archive",InputConstants.Type.KEYSYM,GLFW.GLFW_KEY_UNKNOWN,"key.categories.monsterperspective");
     /** Placeholder art: the vanilla zombie model and texture until a dedicated model exists. */
     private static final ResourceLocation GRUDGE_SPIRIT_TEXTURE=ResourceLocation.withDefaultNamespace("textures/entity/zombie/zombie.png");
 

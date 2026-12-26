@@ -56,6 +56,8 @@
   "monsterperspective.command.status": "Race=%s; mode=%s; day=%s; sky visible=%s; head empty=%s; sun exposure=%s; fire ticks=%s; may fly=%s; flying=%s",
   "monsterperspective.command.unselected": "Unselected",
   "monsterperspective.command.unknown_race": "Unknown race",
+  "monsterperspective.command.player_only": "This command must be run by a player; consoles can use /vmdrace <race> <player>",
+  "monsterperspective.command.race_set": "Set %s's race to %s",
   "golem_material.vmd.flesh": "Flesh",
   "golem_material.vmd.bone": "Bone",
   "golem_material.vmd.cursed": "Cursed",

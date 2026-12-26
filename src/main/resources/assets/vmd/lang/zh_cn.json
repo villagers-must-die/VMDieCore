@@ -62,6 +62,8 @@
   "monsterperspective.command.status": "种族=%s；模式=%s；白天=%s；头顶露天=%s；头部空置=%s；日照暴露=%s；着火时长=%s；飞行许可=%s；正在飞行=%s",
   "monsterperspective.command.unselected": "未选择",
   "monsterperspective.command.unknown_race": "未知种族",
+  "monsterperspective.command.player_only": "该指令只能由玩家执行；控制台可用 /vmdrace <种族> <玩家>",
+  "monsterperspective.command.race_set": "已将 %s 的种族设为 %s",
   "monsterperspective.race.vampire.technology_4": "共享科技不赋予其他种族的身体特性。",
   "monsterperspective.race.vampire.technology_3": "可使用四族的科技物品与傀儡能力。",
   "monsterperspective.race.vampire.technology_2": "同时解锁克隆、灵魂、传送与纺织配方。",

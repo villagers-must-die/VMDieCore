@@ -65,9 +65,10 @@ public final class RaceEvents {
     }
     @SubscribeEvent public void login(PlayerEvent.PlayerLoggedInEvent e){
         if(e.getEntity() instanceof ServerPlayer p){
+            if(Race.of(p)==null)p.getPersistentData().putString("mp_race",Race.ZOMBIE.id());
             applyAttributes(p);p.refreshDimensions();
             for(ServerPlayer other:p.getServer().getPlayerList().getPlayers())PacketDistributor.sendToPlayer(p,Network.packet(other,false));
-            Network.sync(p);if(Race.of(p)==null && mayEditRace(p))PacketDistributor.sendToPlayer(p,Network.packet(p,true));
+            Network.sync(p);
         }
     }
     @SubscribeEvent public void track(PlayerEvent.StartTracking e){if(e.getEntity() instanceof ServerPlayer p && e.getTarget() instanceof ServerPlayer t)PacketDistributor.sendToPlayer(p,Network.packet(t,false));}

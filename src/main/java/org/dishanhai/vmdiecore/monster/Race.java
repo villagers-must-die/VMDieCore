@@ -38,7 +38,17 @@ public enum Race {
     public String id() { return name().toLowerCase(java.util.Locale.ROOT); }
     public boolean undead() { return this==ZOMBIE || this==SKELETON; }
     public boolean burns() { return undead() || this==VAMPIRE; }
-    public static Race parse(String id) { for(Race r:values()) if(r.id().equals(id)) return r; return null; }
+    public static Race parse(String id) {
+        if (id == null) return null;
+        for (Race r : values()) if (r.id().equals(id)) return r;
+        return switch (id) {
+            case "spider" -> ARTHROPOD;
+            case "vesperis" -> VAMPIRE;
+            default -> null;
+        };
+    }
+    /** Name used by /vmdrace and command suggestions; spider/vesperis mirror the requested command ids. */
+    public String commandId() { return switch (this) { case ARTHROPOD -> "spider"; case VAMPIRE -> "vesperis"; default -> id(); }; }
     public static Race of(Player player) { return parse(player.getPersistentData().getString("mp_race")); }
     public static boolean hasTech(Player p, Race tech) { Race r=of(p); return r==tech || r==VAMPIRE; }
 }
