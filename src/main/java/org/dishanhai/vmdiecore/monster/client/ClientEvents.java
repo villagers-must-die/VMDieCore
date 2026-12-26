@@ -6,6 +6,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.player.Player;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.client.event.*;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
@@ -23,8 +24,10 @@ public final class ClientEvents {
         }
         return proxy;
     }
-    @SubscribeEvent public void tick(ClientTickEvent.Post e){
+    @SubscribeEvent(priority = EventPriority.LOWEST) public void tick(ClientTickEvent.Post e){
         var mc=Minecraft.getInstance();ClientState.tick();
+        // Runs after Freecam's own ClientTickEvent.Post listener: non-skeleton races are toggled out at once.
+        FreecamCompat.enforce(mc);
         // Opening the archive is decided by the server: it needs operator rights (cheats) to be enabled.
         while(ClientEntrypoint.ARCHIVE.consumeClick())if(mc.player!=null)net.neoforged.neoforge.network.PacketDistributor.sendToServer(new Network.Open());
         soulSpeedParticles(mc);

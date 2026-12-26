@@ -34,6 +34,7 @@
   "monsterperspective.message.race_1": "Your soul is still unstable; wait %s seconds.",
   "monsterperspective.message.race_2": "There is not enough room for your new body. Move to an open area.",
   "monsterperspective.message.race_3": "You have awakened as %s and unlocked its technology.",
+  "monsterperspective.message.freecam_only_skeleton": "Only the skeleton race can use freecam.",
   "monsterperspective.message.tech_0": "Not enough health to extract a pearl.",
   "monsterperspective.message.tech_1": "Soul captured.",
   "monsterperspective.message.revive": "Flesh reconstruction complete; the substitute golem was consumed.",

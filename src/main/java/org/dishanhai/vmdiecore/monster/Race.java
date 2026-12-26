@@ -38,6 +38,8 @@ public enum Race {
     public String id() { return name().toLowerCase(java.util.Locale.ROOT); }
     public boolean undead() { return this==ZOMBIE || this==SKELETON; }
     public boolean burns() { return undead() || this==VAMPIRE; }
+    /** Only the skeleton race may use the Freecam mod (F4 "soul out"). */
+    public boolean canUseFreecam() { return this==SKELETON; }
     public static Race parse(String id) {
         if (id == null) return null;
         for (Race r : values()) if (r.id().equals(id)) return r;

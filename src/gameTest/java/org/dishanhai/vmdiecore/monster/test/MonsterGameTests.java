@@ -80,6 +80,12 @@ public final class MonsterGameTests {
         h.getLevel().getServer().getCommands().performPrefixedCommand(source,"vmdrace dragon");
         h.assertTrue(Race.of(p)==Race.VAMPIRE,"Unknown race leaves the race unchanged");h.succeed();
     }
+    @GameTest(template="empty") public static void freecamOnlyForSkeleton(GameTestHelper h){
+        h.assertTrue(Race.SKELETON.canUseFreecam(),"Skeleton may use freecam");
+        for(Race race:List.of(Race.ZOMBIE,Race.ENDERMAN,Race.ARTHROPOD,Race.VAMPIRE))
+            h.assertTrue(!race.canUseFreecam(),race+" must not use freecam");
+        h.succeed();
+    }
     private static Player player(GameTestHelper h,Race race){
         Player p=h.makeMockPlayer(GameType.SURVIVAL);p.getPersistentData().putString("mp_race",race.id());RaceEvents.applyAttributes(p);p.refreshDimensions();p.setHealth(p.getMaxHealth());return p;
     }

@@ -40,6 +40,7 @@
   "monsterperspective.message.race_1": "灵魂尚未稳定，请等待 %s 秒。",
   "monsterperspective.message.race_2": "这里容不下新的身体，请前往宽敞处觉醒。",
   "monsterperspective.message.race_3": "已觉醒为「%s」，种族科技已解锁。",
+  "monsterperspective.message.freecam_only_skeleton": "只有骷髅可以使用灵魂出窍。",
   "monsterperspective.message.tech_0": "生命不足，无法割取珍珠。",
   "monsterperspective.message.tech_1": "已捕获灵魂。",
   "monsterperspective.message.revive": "血肉重构完成，替身傀儡已消耗。",
