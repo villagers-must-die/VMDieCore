@@ -55,16 +55,16 @@ public final class ClientEvents {
             p.getZ()+(random.nextDouble()-0.5D)*width,
             -movement.x*0.2D,0.1D,-movement.z*0.2D);
     }
-    /** Double-tapping the jump key enters vampire bat form; only the server may actually change state. */
+    /** Double-tapping the jump key enters Vesperis bat form; only the server may actually change state. */
     private static void handleBatDoubleTap(Minecraft mc){
         var p=mc.player;
-        if(p==null || mc.screen!=null || !p.isAlive() || p.isSpectator() || Race.of(p)!=Race.VAMPIRE || ClientState.isBatForm(p)){
+        if(p==null || mc.screen!=null || !p.isAlive() || p.isSpectator() || Race.of(p)!=Race.VESPERIS || ClientState.isBatForm(p)){
             lastJumpPress=-1000;return;
         }
         while(mc.options.keyJump.consumeClick()){
             int now=p.tickCount;
             if(lastJumpPress>=0 && now<lastJumpPress) lastJumpPress=-1000;
-            if(lastJumpPress>=0 && now-lastJumpPress<=MonsterPerspective.VAMPIRE_BAT_DOUBLE_TAP.get()){
+            if(lastJumpPress>=0 && now-lastJumpPress<=MonsterPerspective.VESPERIS_BAT_DOUBLE_TAP.get()){
                 lastJumpPress=-1000;
                 net.neoforged.neoforge.network.PacketDistributor.sendToServer(new Network.BatFormRequest());
             }else{

@@ -27,7 +27,7 @@ public final class Network {
         public static final StreamCodec<FriendlyByteBuf,Open> CODEC=StreamCodec.unit(new Open());
         public Type<Open> type(){return TYPE;}
     }
-    /** Vampire client asks the server to enter bat form (double-tap jump); the server validates everything. */
+    /** Vesperis client asks the server to enter bat form (double-tap jump); the server validates everything. */
     public record BatFormRequest() implements CustomPacketPayload {
         public static final Type<BatFormRequest> TYPE=new Type<>(MonsterPerspective.id("bat_form"));
         public static final StreamCodec<FriendlyByteBuf,BatFormRequest> CODEC=StreamCodec.unit(new BatFormRequest());
@@ -44,9 +44,13 @@ public final class Network {
             if(c.player() instanceof ServerPlayer sp) RaceEvents.requestOpen(sp);
         });
         r.playToServer(BatFormRequest.TYPE,BatFormRequest.CODEC,(p,c)->{
-            if(c.player() instanceof ServerPlayer sp) VampireBatForm.request(sp);
+            if(c.player() instanceof ServerPlayer sp) VesperisBatForm.request(sp);
         });
     }
-    public static Sync packet(ServerPlayer p,boolean open){return new Sync(p.getUUID(),p.getPersistentData().getString("mp_race"),open,VampireBatForm.isBat(p));}
+    public static Sync packet(ServerPlayer p,boolean open){
+        String stored=p.getPersistentData().getString("mp_race");
+        Race parsed=Race.parse(stored);
+        return new Sync(p.getUUID(),parsed==null?stored:parsed.id(),open,VesperisBatForm.isBat(p));
+    }
     public static void sync(ServerPlayer p){PacketDistributor.sendToAllPlayers(packet(p,false));}
 }

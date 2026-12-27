@@ -21,10 +21,10 @@ public enum Race {
         "monsterperspective.race.arthropod.story", "monsterperspective.race.arthropod.summary",
         new String[]{"monsterperspective.race.arthropod.trait_1", "monsterperspective.race.arthropod.trait_2", "monsterperspective.race.arthropod.trait_3", "monsterperspective.race.arthropod.trait_4", "monsterperspective.race.arthropod.trait_5"},
         new String[]{"monsterperspective.race.arthropod.technology_1", "monsterperspective.race.arthropod.technology_2", "monsterperspective.race.arthropod.technology_3", "monsterperspective.race.arthropod.technology_4", "monsterperspective.race.arthropod.technology_5", "monsterperspective.race.arthropod.technology_6"}),
-    VAMPIRE("monsterperspective.race.vampire.name", "THE NIGHTBORN", 0xE88DAB, null,
-        "monsterperspective.race.vampire.story", "monsterperspective.race.vampire.summary",
-        new String[]{"monsterperspective.race.vampire.trait_1", "monsterperspective.race.vampire.trait_2", "monsterperspective.race.vampire.trait_3", "monsterperspective.race.vampire.trait_4"},
-        new String[]{"monsterperspective.race.vampire.technology_1", "monsterperspective.race.vampire.technology_2", "monsterperspective.race.vampire.technology_3", "monsterperspective.race.vampire.technology_4"});
+    VESPERIS("monsterperspective.race.vesperis.name", "THE NIGHTBORN", 0xE88DAB, null,
+        "monsterperspective.race.vesperis.story", "monsterperspective.race.vesperis.summary",
+        new String[]{"monsterperspective.race.vesperis.trait_1", "monsterperspective.race.vesperis.trait_2", "monsterperspective.race.vesperis.trait_3", "monsterperspective.race.vesperis.trait_4"},
+        new String[]{"monsterperspective.race.vesperis.technology_1", "monsterperspective.race.vesperis.technology_2", "monsterperspective.race.vesperis.technology_3", "monsterperspective.race.vesperis.technology_4"});
 
     public final String title, subtitle, story, summary;
     public final int color;
@@ -37,7 +37,7 @@ public enum Race {
     }
     public String id() { return name().toLowerCase(java.util.Locale.ROOT); }
     public boolean undead() { return this==ZOMBIE || this==SKELETON; }
-    public boolean burns() { return undead() || this==VAMPIRE; }
+    public boolean burns() { return undead() || this==VESPERIS; }
     /** Only the skeleton race may use the Freecam mod (F4 "soul out"). */
     public boolean canUseFreecam() { return this==SKELETON; }
     public static Race parse(String id) {
@@ -45,12 +45,18 @@ public enum Race {
         for (Race r : values()) if (r.id().equals(id)) return r;
         return switch (id) {
             case "spider" -> ARTHROPOD;
-            case "vesperis" -> VAMPIRE;
+            case "vampire" -> VESPERIS; // legacy save/script alias; new data uses "vesperis"
             default -> null;
         };
     }
-    /** Name used by /vmdrace and command suggestions; spider/vesperis mirror the requested command ids. */
-    public String commandId() { return switch (this) { case ARTHROPOD -> "spider"; case VAMPIRE -> "vesperis"; default -> id(); }; }
+    /** Name used by /vmdrace and command suggestions. Spider keeps its alias; Vesperis uses its canonical id. */
+    public String commandId() { return this==ARTHROPOD ? "spider" : id(); }
     public static Race of(Player player) { return parse(player.getPersistentData().getString("mp_race")); }
-    public static boolean hasTech(Player p, Race tech) { Race r=of(p); return r==tech || r==VAMPIRE; }
+    /** Normalises legacy race ids in player data ("vampire" -> "vesperis"); other races are left untouched. */
+    public static void migrateLegacy(net.minecraft.nbt.CompoundTag data) {
+        String stored=data.getString("mp_race");
+        if(stored.isEmpty())return;
+        if(parse(stored)==VESPERIS && !VESPERIS.id().equals(stored)) data.putString("mp_race",VESPERIS.id());
+    }
+    public static boolean hasTech(Player p, Race tech) { Race r=of(p); return r==tech || r==VESPERIS; }
 }

@@ -9,26 +9,39 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 
 /**
- * Vampire bat form: a temporary, server-authoritative state.
+ * Vesperis bat form: a temporary, server-authoritative state.
  * The player entity stays a Player; only the client proxy, max health and flight ability change.
  * State is stored in persistent data so it can be restored/reconciled after login or crashes.
  */
-public final class VampireBatForm {
+public final class VesperisBatForm {
     public static final double BAT_MAX_HEALTH = 6.0D;
-    private static final ResourceLocation HEALTH_MODIFIER = MonsterPerspective.id("vampire_bat_health");
-    private static final String BAT_FORM = "mp_vampire_bat_form";
-    private static final String GRANTED = "mp_vampire_bat_granted";
-    private static final String OLD_MAYFLY = "mp_vampire_bat_old_mayfly";
-    private static final String OLD_FLYING = "mp_vampire_bat_old_flying";
+    private static final ResourceLocation HEALTH_MODIFIER = MonsterPerspective.id("vesperis_bat_health");
+    private static final String BAT_FORM = "mp_vesperis_bat_form";
+    private static final String GRANTED = "mp_vesperis_bat_granted";
+    private static final String OLD_MAYFLY = "mp_vesperis_bat_old_mayfly";
+    private static final String OLD_FLYING = "mp_vesperis_bat_old_flying";
+    private static final String[] LEGACY_KEYS = {"mp_vampire_bat_form", "mp_vampire_bat_granted", "mp_vampire_bat_old_mayfly", "mp_vampire_bat_old_flying"};
     /** Persistent keys that must not survive a death respawn. */
     public static final String[] TRANSIENT_KEYS = {BAT_FORM, GRANTED, OLD_MAYFLY, OLD_FLYING};
+
+    /** Moves pre-rename bat-form keys (mp_vampire_bat_*) to the current mp_vesperis_bat_* names. */
+    public static void migrateLegacy(Player player) {
+        var data = player.getPersistentData();
+        if (!data.contains(BAT_FORM) && data.contains(LEGACY_KEYS[0])) {
+            data.putBoolean(BAT_FORM, data.getBoolean(LEGACY_KEYS[0]));
+            if (data.contains(LEGACY_KEYS[1])) data.putBoolean(GRANTED, data.getBoolean(LEGACY_KEYS[1]));
+            if (data.contains(LEGACY_KEYS[2])) data.putBoolean(OLD_MAYFLY, data.getBoolean(LEGACY_KEYS[2]));
+            if (data.contains(LEGACY_KEYS[3])) data.putBoolean(OLD_FLYING, data.getBoolean(LEGACY_KEYS[3]));
+        }
+        for (String key : LEGACY_KEYS) data.remove(key);
+    }
 
     public static boolean isBat(Player player) {
         return player.getPersistentData().getBoolean(BAT_FORM);
     }
 
     public static boolean canEnter(Player player) {
-        return Race.of(player) == Race.VAMPIRE && player.isAlive() && !player.isSpectator()
+        return Race.of(player) == Race.VESPERIS && player.isAlive() && !player.isSpectator()
                 && !player.isPassenger() && !player.isSleeping() && !isBat(player);
     }
 
@@ -101,7 +114,7 @@ public final class VampireBatForm {
             clearTransient(player);
             return;
         }
-        if (Race.of(player) != Race.VAMPIRE) {
+        if (Race.of(player) != Race.VESPERIS) {
             exit(player);
             return;
         }
@@ -123,11 +136,12 @@ public final class VampireBatForm {
 
     /** Login/end-portal restore: reapply the modifier and flight after attributes/abilities were rebuilt. */
     public static void restoreOnLogin(ServerPlayer player) {
+        migrateLegacy(player);
         if (!isBat(player)) {
             clearTransient(player);
             return;
         }
-        if (Race.of(player) != Race.VAMPIRE || !player.isAlive() || player.isSpectator()) {
+        if (Race.of(player) != Race.VESPERIS || !player.isAlive() || player.isSpectator()) {
             revertOrClear(player);
             return;
         }
@@ -148,9 +162,9 @@ public final class VampireBatForm {
         restoreOnLogin(player);
     }
 
-    /** Called before a race change: a non-vampire may not keep the bat form state. */
+    /** Called before a race change: a non-Vesperis may not keep the bat form state. */
     public static void onRaceChange(ServerPlayer player, Race newRace) {
-        if (isBat(player) && newRace != Race.VAMPIRE) exit(player);
+        if (isBat(player) && newRace != Race.VESPERIS) exit(player);
     }
 
     private static void revertOrClear(ServerPlayer player) {
@@ -181,8 +195,9 @@ public final class VampireBatForm {
         data.remove(GRANTED);
         data.remove(OLD_MAYFLY);
         data.remove(OLD_FLYING);
+        for (String key : LEGACY_KEYS) data.remove(key);
     }
 
-    private VampireBatForm() {
+    private VesperisBatForm() {
     }
 }

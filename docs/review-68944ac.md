@@ -91,7 +91,7 @@ applyAttributes(p); p.refreshDimensions(); ... Network.sync(p);
 
 - 处理逻辑：`RaceEvents.choose(player, race, true)` 直接改种族，不打开 UI、跳过 `allowReselection` 与冷却，但仍做碰撞盒空间检查
 - Tab 补全顺序即 `zombie, skeleton, enderman, spider, vesperis`
-- 别名：`Race.parse` 接受 `spider`→`ARTHROPOD`、`vesperis`→`VAMPIRE`，同时保留旧 id `arthropod` / `vampire`；`Race.id()` 仍返回 `arthropod` / `vampire`（持久化 `mp_race`、`Network`、KubeJS `TechnologyBinding.getRace` 均保持兼容）
+- 别名（提交 68944ac 时的状态）：`Race.parse` 接受 `spider`→`ARTHROPOD`、`vesperis`→`VAMPIRE`，同时保留旧 id `arthropod` / `vampire`；`Race.id()` 当时仍返回 `arthropod` / `vampire`。**后续提交已完成 Vesperis 迁移**：正式枚举/ID 为 `VESPERIS` / `vesperis`，`vampire` 仅作为旧存档兼容别名，详细见 `docs/vesperis-migration-report.md`
 - 成功时 `choose` 发 `message.race_3` 行动栏消息；目标形式额外向命令源反馈 `command.race_set`；非法种族提示 `command.unknown_race`
 - `/monster race <player> <race> reset` 现在把种族重置为默认僵尸（不再清空、不再打开 UI）
 - 测试：`raceCommandNames`、`vmdraceCommandSetsRace`
@@ -127,7 +127,7 @@ applyAttributes(p); p.refreshDimensions(); ... Network.sync(p);
    - 增加配置开关（例如仅在允许时开放 self 形式）
    - 或依赖 FTB Quests 的任务锁定/命令奖励上下文（FTB Quests 命令奖励如以玩家身份执行可直接用 `vmdrace zombie`；如以控制台执行需 `vmdrace zombie <玩家>` 或 `execute as`）
    - 哪个更符合 FTB Quests 2101 的实际执行语义，请指正
-3. **种族 id 规范**：指令/补全用 `spider`/`vesperis`，内部 `id()` 仍为 `arthropod`/`vampire`（兼容旧存档与 KubeJS 脚本）。是否应做一次性迁移把内部 id 改为 `spider`/`vesperis`？迁移需覆盖 `mp_race` 持久化数据、Network 包、KubeJS 查询返回值
+3. **种族 id 规范（后续提交已完成）**：Vesperis 的正式枚举与 ID 现为 `VESPERIS` / `vesperis`；指令/补全用 `spider`/`vesperis`，`arthropod` 保留为节肢生物内部 id。旧 `mp_race = "vampire"` 在登录时识别为 Vesperis 并规范化写回 `vesperis`，`Race.parse("vampire")` 保留兼容，KubeJS `getRace()` 对血族返回 `vesperis`。详见 `docs/vesperis-migration-report.md`
 4. **「不再显示 UI」的边界**：当前只取消自动弹出并把默认键设为未绑定，UI 仍可被 OP 通过按键/`/monster` 打开。如果目标是彻底不可访问，应删除/停用 `ArchiveScreen`、`Network.Open`、`Archive` KeyMapping（及 `ClientState` 的打开逻辑）
 5. **默认种族的时机**：当前在 `PlayerLoggedInEvent` 写入，依赖玩家登录事件；`/monster race reset` 也改为僵尸。是否需要处理离线/其他设置种族入口（例如直接改 NBT、其他模组设置 `mp_race`）？
 6. **地图系统未完成项**：异步 I/O、实体/POI 往返测试、v1 包无哈希/实体/POI、POI 自定义记录格式、旧 `structure.nbt` 目录不再支持等（见 docs）

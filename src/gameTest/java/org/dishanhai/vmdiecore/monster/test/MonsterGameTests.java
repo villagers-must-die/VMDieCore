@@ -50,7 +50,7 @@ public final class MonsterGameTests {
             var p=serverPlayer(h,race);
             h.assertTrue(org.dishanhai.vmdiecore.compat.kubejs.TechnologyBinding.getRace(p).equals(race.id()),"Script query reads migrated race data");
             for(Race tech:List.of(Race.ZOMBIE,Race.SKELETON,Race.ENDERMAN,Race.ARTHROPOD)){
-                h.assertTrue(org.dishanhai.vmdiecore.compat.kubejs.TechnologyBinding.hasTech(p,tech.id())==(race==tech||race==Race.VAMPIRE),"Script technology gate: "+race+" -> "+tech);
+                h.assertTrue(org.dishanhai.vmdiecore.compat.kubejs.TechnologyBinding.hasTech(p,tech.id())==(race==tech||race==Race.VESPERIS),"Script technology gate: "+race+" -> "+tech);
             }
         }
         h.succeed();
@@ -66,9 +66,24 @@ public final class MonsterGameTests {
     @GameTest(template="empty") public static void raceCommandNames(GameTestHelper h){
         h.assertTrue(Race.parse("zombie")==Race.ZOMBIE && Race.parse("skeleton")==Race.SKELETON && Race.parse("enderman")==Race.ENDERMAN,"Vanilla race command names resolve");
         h.assertTrue(Race.parse("spider")==Race.ARTHROPOD && Race.parse("arthropod")==Race.ARTHROPOD,"Spider aliases resolve");
-        h.assertTrue(Race.parse("vesperis")==Race.VAMPIRE && Race.parse("vampire")==Race.VAMPIRE,"Vesperis aliases resolve");
-        h.assertTrue(Race.ARTHROPOD.commandId().equals("spider") && Race.VAMPIRE.commandId().equals("vesperis"),"Command names are spider and vesperis");
+        h.assertTrue(Race.parse("vesperis")==Race.VESPERIS && Race.parse("vampire")==Race.VESPERIS,"Vesperis aliases resolve");
+        h.assertTrue(Race.ARTHROPOD.commandId().equals("spider") && Race.VESPERIS.id().equals("vesperis") && Race.VESPERIS.commandId().equals("vesperis"),"Vesperis is the canonical id and command id");
         h.assertTrue(Race.parse("dragon")==null,"Unknown race is rejected");h.succeed();
+    }
+    @GameTest(template="empty") public static void vesperisLegacySaveMigration(GameTestHelper h){
+        var p=serverPlayer(h,Race.VESPERIS);
+        p.getPersistentData().putString("mp_race","vampire");
+        h.assertTrue(Race.of(p)==Race.VESPERIS,"Legacy vampire saves still read as Vesperis");
+        new RaceEvents().login(new net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent(p));
+        h.assertTrue("vesperis".equals(p.getPersistentData().getString("mp_race")),"Legacy vampire saves normalise to vesperis on login");
+        var zombie=serverPlayer(h,Race.ZOMBIE);
+        new RaceEvents().login(new net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent(zombie));
+        h.assertTrue("zombie".equals(zombie.getPersistentData().getString("mp_race")),"Non-Vesperis saves are not rewritten");
+        h.assertTrue(Race.of(serverPlayer(h,Race.VESPERIS))==Race.VESPERIS,"New Vesperis saves use the canonical id");
+        var query=serverPlayer(h,Race.VESPERIS);
+        h.assertTrue(org.dishanhai.vmdiecore.compat.kubejs.TechnologyBinding.getRace(query).equals("vesperis"),"KubeJS race query returns vesperis");
+        h.assertTrue(Race.parse("vampire")==Race.VESPERIS,"Legacy vampire alias remains accepted");
+        h.succeed();
     }
     @GameTest(template="empty") public static void vmdraceCommandSetsRace(GameTestHelper h){
         var p=serverPlayer(h,Race.ZOMBIE);
@@ -76,72 +91,72 @@ public final class MonsterGameTests {
         h.getLevel().getServer().getCommands().performPrefixedCommand(source,"vmdrace spider");
         h.assertTrue(Race.of(p)==Race.ARTHROPOD,"vmdrace sets the spider race directly");
         h.getLevel().getServer().getCommands().performPrefixedCommand(source,"vmdrace vesperis");
-        h.assertTrue(Race.of(p)==Race.VAMPIRE,"vmdrace accepts vesperis");
+        h.assertTrue(Race.of(p)==Race.VESPERIS,"vmdrace accepts vesperis");
         h.getLevel().getServer().getCommands().performPrefixedCommand(source,"vmdrace dragon");
-        h.assertTrue(Race.of(p)==Race.VAMPIRE,"Unknown race leaves the race unchanged");h.succeed();
+        h.assertTrue(Race.of(p)==Race.VESPERIS,"Unknown race leaves the race unchanged");h.succeed();
     }
     @GameTest(template="empty") public static void freecamOnlyForSkeleton(GameTestHelper h){
         h.assertTrue(Race.SKELETON.canUseFreecam(),"Skeleton may use freecam");
-        for(Race race:List.of(Race.ZOMBIE,Race.ENDERMAN,Race.ARTHROPOD,Race.VAMPIRE))
+        for(Race race:List.of(Race.ZOMBIE,Race.ENDERMAN,Race.ARTHROPOD,Race.VESPERIS))
             h.assertTrue(!race.canUseFreecam(),race+" must not use freecam");
         h.succeed();
     }
-    @GameTest(template="empty") public static void vampireBatFormScalesHealthAndFlight(GameTestHelper h){
-        var p=serverPlayer(h,Race.VAMPIRE);
+    @GameTest(template="empty") public static void vesperisBatFormScalesHealthAndFlight(GameTestHelper h){
+        var p=serverPlayer(h,Race.VESPERIS);
         p.getAbilities().mayfly=false;p.getAbilities().flying=false;p.setHealth(10.0F);
-        h.assertTrue(VampireBatForm.enter(p),"Vampire enters bat form");
-        h.assertTrue(VampireBatForm.isBat(p),"Bat form state is set");
+        h.assertTrue(VesperisBatForm.enter(p),"Vesperis enters bat form");
+        h.assertTrue(VesperisBatForm.isBat(p),"Bat form state is set");
         h.assertTrue(Math.abs(p.getMaxHealth()-6.0F)<0.001F,"Bat form max health is 6");
         h.assertTrue(Math.abs(p.getHealth()-3.0F)<0.001F,"10/20 becomes 3/6");
         h.assertTrue(p.getAbilities().mayfly,"Bat form grants creative-like flight");
         p.setHealth(1.0F);
-        VampireBatForm.exit(p);
-        h.assertTrue(!VampireBatForm.isBat(p),"Bat form exited");
+        VesperisBatForm.exit(p);
+        h.assertTrue(!VesperisBatForm.isBat(p),"Bat form exited");
         h.assertTrue(Math.abs(p.getMaxHealth()-20.0F)<0.001F,"Max health restored to 20");
         h.assertTrue(Math.abs(p.getHealth()-(10.0F/3.0F))<0.001F,"1/6 restores to 10/3 of 20");
         h.assertTrue(!p.getAbilities().mayfly && !p.getAbilities().flying,"Granted flight is revoked");
-        var nonVampire=serverPlayer(h,Race.ZOMBIE);
-        h.assertTrue(!VampireBatForm.enter(nonVampire),"Non-vampire cannot enter bat form");
-        var flyer=serverPlayer(h,Race.VAMPIRE);flyer.getAbilities().mayfly=true;flyer.getAbilities().flying=true;
-        h.assertTrue(VampireBatForm.enter(flyer),"Flying vampire enters bat form");
-        VampireBatForm.exit(flyer);
+        var nonVesperis=serverPlayer(h,Race.ZOMBIE);
+        h.assertTrue(!VesperisBatForm.enter(nonVesperis),"Non-Vesperis cannot enter bat form");
+        var flyer=serverPlayer(h,Race.VESPERIS);flyer.getAbilities().mayfly=true;flyer.getAbilities().flying=true;
+        h.assertTrue(VesperisBatForm.enter(flyer),"Flying Vesperis enters bat form");
+        VesperisBatForm.exit(flyer);
         h.assertTrue(flyer.getAbilities().mayfly && flyer.getAbilities().flying,"Existing flight permissions are preserved");
         h.succeed();
     }
-    @GameTest(template="empty") public static void vampireBatFormExitsOnRaceChange(GameTestHelper h){
-        var p=serverPlayer(h,Race.VAMPIRE);p.setHealth(20.0F);
-        h.assertTrue(VampireBatForm.enter(p),"Vampire enters bat form");
+    @GameTest(template="empty") public static void vesperisBatFormExitsOnRaceChange(GameTestHelper h){
+        var p=serverPlayer(h,Race.VESPERIS);p.setHealth(20.0F);
+        h.assertTrue(VesperisBatForm.enter(p),"Vesperis enters bat form");
         RaceEvents.choose(p,Race.ZOMBIE,true);
-        h.assertTrue(!VampireBatForm.isBat(p),"Leaving the vampire race exits bat form");
+        h.assertTrue(!VesperisBatForm.isBat(p),"Leaving the Vesperis race exits bat form");
         h.assertTrue(Math.abs(p.getMaxHealth()-20.0F)<0.001F,"Max health restored after race change");
         h.succeed();
     }
-    @GameTest(template="empty") public static void vampireBatFormClearsOnDeathClone(GameTestHelper h){
-        var p=serverPlayer(h,Race.VAMPIRE);p.setHealth(10.0F);
-        h.assertTrue(VampireBatForm.enter(p),"Vampire enters bat form");
-        var clone=serverPlayer(h,Race.VAMPIRE);
+    @GameTest(template="empty") public static void vesperisBatFormClearsOnDeathClone(GameTestHelper h){
+        var p=serverPlayer(h,Race.VESPERIS);p.setHealth(10.0F);
+        h.assertTrue(VesperisBatForm.enter(p),"Vesperis enters bat form");
+        var clone=serverPlayer(h,Race.VESPERIS);
         new RaceEvents().clone(new net.neoforged.neoforge.event.entity.player.PlayerEvent.Clone(clone,p,true));
-        h.assertTrue(!VampireBatForm.isBat(clone),"Death respawn clears bat form");
+        h.assertTrue(!VesperisBatForm.isBat(clone),"Death respawn clears bat form");
         h.assertTrue(Math.abs(clone.getMaxHealth()-20.0F)<0.001F,"Death respawn does not keep the bat health cap");
         h.succeed();
     }
-    @GameTest(template="empty") public static void vampireBatFormShiftLandingExits(GameTestHelper h){
-        var p=serverPlayer(h,Race.VAMPIRE);p.setHealth(20.0F);
-        h.assertTrue(VampireBatForm.enter(p),"Vampire enters bat form");
-        p.setOnGround(false);p.setShiftKeyDown(true);VampireBatForm.tick(p);
-        h.assertTrue(VampireBatForm.isBat(p),"Shift in the air does not exit bat form");
-        p.setOnGround(true);VampireBatForm.tick(p);
-        h.assertTrue(!VampireBatForm.isBat(p),"Shift while landed exits bat form");
+    @GameTest(template="empty") public static void vesperisBatFormShiftLandingExits(GameTestHelper h){
+        var p=serverPlayer(h,Race.VESPERIS);p.setHealth(20.0F);
+        h.assertTrue(VesperisBatForm.enter(p),"Vesperis enters bat form");
+        p.setOnGround(false);p.setShiftKeyDown(true);VesperisBatForm.tick(p);
+        h.assertTrue(VesperisBatForm.isBat(p),"Shift in the air does not exit bat form");
+        p.setOnGround(true);VesperisBatForm.tick(p);
+        h.assertTrue(!VesperisBatForm.isBat(p),"Shift while landed exits bat form");
         h.assertTrue(!p.getAbilities().mayfly,"Granted flight is revoked on landing");
         h.succeed();
     }
-    @GameTest(template="empty") public static void vampireBatFormRestoresOnLogin(GameTestHelper h){
-        var p=serverPlayer(h,Race.VAMPIRE);p.setHealth(10.0F);
-        h.assertTrue(VampireBatForm.enter(p),"Vampire enters bat form");
-        var max=p.getAttribute(Attributes.MAX_HEALTH);if(max!=null)max.removeModifier(MonsterPerspective.id("vampire_bat_health"));
+    @GameTest(template="empty") public static void vesperisBatFormRestoresOnLogin(GameTestHelper h){
+        var p=serverPlayer(h,Race.VESPERIS);p.setHealth(10.0F);
+        h.assertTrue(VesperisBatForm.enter(p),"Vesperis enters bat form");
+        var max=p.getAttribute(Attributes.MAX_HEALTH);if(max!=null)max.removeModifier(MonsterPerspective.id("vesperis_bat_health"));
         p.getAbilities().mayfly=false;p.onUpdateAbilities();
         h.assertTrue(Math.abs(p.getMaxHealth()-20.0F)<0.01F,"Modifier removed to simulate a reconnect");
-        VampireBatForm.restoreOnLogin(p);
+        VesperisBatForm.restoreOnLogin(p);
         h.assertTrue(Math.abs(p.getMaxHealth()-6.0F)<0.01F,"Bat health cap restored after reconnect");
         h.assertTrue(p.getAbilities().mayfly,"Bat flight restored after reconnect");
         h.assertTrue(Math.abs(p.getHealth()-3.0F)<0.01F,"Saved bat health is kept");
@@ -235,14 +250,14 @@ public final class MonsterGameTests {
         Player p=player(h,Race.ARTHROPOD);p.horizontalCollision=true;h.assertTrue(p.onClimbable(),"Spider can climb a wall");
         p.getPersistentData().putString("mp_race","enderman");h.assertTrue(p.isSensitiveToWater(),"Enderman reacts to water bottles");h.succeed();
     }
-    @GameTest(template="empty") public static void vampireBodyAndFallImmunity(GameTestHelper h){
-        Player p=player(h,Race.VAMPIRE);h.assertTrue(p.isInvisible(),"Naked vampire invisible");h.assertTrue(!p.hasEffect(MobEffects.INVISIBILITY),"No particle-emitting potion effect");
-        p.setItemSlot(EquipmentSlot.HEAD,new ItemStack(Items.LEATHER_HELMET));h.assertTrue(!p.isInvisible(),"Equipment reveals vampire");
+    @GameTest(template="empty") public static void vesperisBodyAndFallImmunity(GameTestHelper h){
+        Player p=player(h,Race.VESPERIS);h.assertTrue(p.isInvisible(),"Naked Vesperis invisible");h.assertTrue(!p.hasEffect(MobEffects.INVISIBILITY),"No particle-emitting potion effect");
+        p.setItemSlot(EquipmentSlot.HEAD,new ItemStack(Items.LEATHER_HELMET));h.assertTrue(!p.isInvisible(),"Equipment reveals Vesperis");
         p.hurt(p.damageSources().fall(),100);h.assertTrue(p.getHealth()==20,"Fall damage must be canceled");h.succeed();
     }
-    @GameTest(template="empty") public static void vampireSharesOnlyTechnology(GameTestHelper h){
-        Player p=player(h,Race.VAMPIRE);for(Race r:Race.values())h.assertTrue(Race.hasTech(p,r),"Vampire must have every technology");
-        h.assertTrue(!p.isInvertedHealAndHarm(),"Vampire must not inherit zombie potion weakness");h.assertTrue(p.getBbHeight()==1.8F,"Vampire keeps player body");h.succeed();
+    @GameTest(template="empty") public static void vesperisSharesOnlyTechnology(GameTestHelper h){
+        Player p=player(h,Race.VESPERIS);for(Race r:Race.values())h.assertTrue(Race.hasTech(p,r),"Vesperis must have every technology");
+        h.assertTrue(!p.isInvertedHealAndHarm(),"Vesperis must not inherit zombie potion weakness");h.assertTrue(p.getBbHeight()==1.8F,"Vesperis keeps player body");h.succeed();
     }
     @GameTest(template="empty") public static void venomReplacesFermentedEye(GameTestHelper h){
         h.assertTrue(Ingredient.of(Items.FERMENTED_SPIDER_EYE).test(MonsterPerspective.VENOM.toStack()),"Venom must match fermented spider eye recipes");
@@ -312,7 +327,7 @@ public final class MonsterGameTests {
         h.assertTrue(p.getInventory().countItem(Items.BONE)==1,"Full health milk gives one bone");h.succeed();
     }
     @GameTest(template="empty") public static void smiteHurtsUndead(GameTestHelper h){
-        Player attacker=player(h,Race.VAMPIRE),target=player(h,Race.ZOMBIE);
+        Player attacker=player(h,Race.VESPERIS),target=player(h,Race.ZOMBIE);
         var enchant=h.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.SMITE);
         ItemStack sword=new ItemStack(Items.IRON_SWORD);sword.enchant(enchant,3);attacker.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,sword);
         target.hurt(target.damageSources().playerAttack(attacker),2);h.assertTrue(target.getHealth()<13,"Smite III adds 7.5 damage before armor");h.succeed();
@@ -721,7 +736,7 @@ public final class MonsterGameTests {
     }
     @GameTest(template="empty") public static void sunlightBurnsThreeRacesThroughRealPlayerTicks(GameTestHelper h){
         clearNoon(h);
-        for(Race race:List.of(Race.ZOMBIE,Race.SKELETON,Race.VAMPIRE)){
+        for(Race race:List.of(Race.ZOMBIE,Race.SKELETON,Race.VESPERIS)){
             Player p=modePlayer(h,race,GameType.SURVIVAL);float before=p.getHealth();
             h.assertTrue(RaceEvents.isExposedToSun(p),"Fixture must be in direct sunlight");
             tickPlayer(p,65);
@@ -733,7 +748,7 @@ public final class MonsterGameTests {
     }
     @GameTest(template="empty") public static void creativeSunFireHasNetworkVisualWithoutDamage(GameTestHelper h){
         clearNoon(h);
-        for(Race race:List.of(Race.ZOMBIE,Race.SKELETON,Race.VAMPIRE)){
+        for(Race race:List.of(Race.ZOMBIE,Race.SKELETON,Race.VESPERIS)){
             Player p=modePlayer(h,race,GameType.CREATIVE);p.getAbilities().flying=true;
             tickPlayer(p,25);
             h.assertTrue(p.isOnFire(),race+" creative ignition must remain visible");
@@ -746,7 +761,7 @@ public final class MonsterGameTests {
     }
     @GameTest(template="empty") public static void sunlightRespectsHeadAndNight(GameTestHelper h){
         clearNoon(h);
-        for(Race race:List.of(Race.ZOMBIE,Race.SKELETON,Race.VAMPIRE)){
+        for(Race race:List.of(Race.ZOMBIE,Race.SKELETON,Race.VESPERIS)){
             Player p=modePlayer(h,race,GameType.SURVIVAL);p.setItemSlot(EquipmentSlot.HEAD,new ItemStack(Items.CARVED_PUMPKIN));p.tick();
             h.assertTrue(!p.isOnFire(),"Head equipment prevents solar ignition for "+race);
             p.setItemSlot(EquipmentSlot.HEAD,ItemStack.EMPTY);
@@ -759,7 +774,7 @@ public final class MonsterGameTests {
     @GameTest(template="empty") public static void solidRoofPreventsSunlightAfterLightingUpdates(GameTestHelper h){
         clearNoon(h);h.setBlock(2,6,2,net.minecraft.world.level.block.Blocks.STONE);
         h.succeedWhen(()->{
-            for(Race race:List.of(Race.ZOMBIE,Race.SKELETON,Race.VAMPIRE)){
+            for(Race race:List.of(Race.ZOMBIE,Race.SKELETON,Race.VESPERIS)){
                 Player p=modePlayer(h,race,GameType.SURVIVAL);
                 h.assertTrue(!h.getLevel().canSeeSky(net.minecraft.core.BlockPos.containing(p.getX(),p.getEyeY(),p.getZ())),"Roof fixture must finish skylight updates");
                 p.tick();h.assertTrue(!p.isOnFire(),"Solid roof prevents solar ignition for "+race);
@@ -769,12 +784,12 @@ public final class MonsterGameTests {
     @GameTest(template="empty") public static void sunlightDoesNotIgniteInWaterOrRain(GameTestHelper h){
         clearNoon(h);waterPool(h);Player wet=modePlayer(h,Race.ZOMBIE,GameType.SURVIVAL);wet.baseTick();
         h.assertTrue(wet.isInWater(),"Water fixture must update actual fluid state");wet.tick();h.assertTrue(!wet.isOnFire(),"Water prevents solar ignition");
-        Player rain=modePlayer(h,Race.VAMPIRE,GameType.SURVIVAL);rain.setPos(rain.getX()+8,rain.getY()+4,rain.getZ());
+        Player rain=modePlayer(h,Race.VESPERIS,GameType.SURVIVAL);rain.setPos(rain.getX()+8,rain.getY()+4,rain.getZ());
         h.getLevel().setWeatherParameters(0,1000,true,false);h.getLevel().setRainLevel(1);h.getLevel().updateSkyBrightness();rain.tick();
         h.assertTrue(!rain.isOnFire(),"Rain prevents solar ignition");clearNoon(h);h.succeed();
     }
-    @GameTest(template="empty") public static void milkRequiresFullHealthAtStartForSkeletonAndVampire(GameTestHelper h){
-        for(Race race:List.of(Race.SKELETON,Race.VAMPIRE))for(boolean full:List.of(false,true)){
+    @GameTest(template="empty") public static void milkRequiresFullHealthAtStartForSkeletonAndVesperis(GameTestHelper h){
+        for(Race race:List.of(Race.SKELETON,Race.VESPERIS))for(boolean full:List.of(false,true)){
             var p=serverPlayer(h,race);p.getInventory().clearContent();if(!full)p.setHealth(p.getMaxHealth()-2);
             var events=new RaceEvents();var milk=new ItemStack(Items.MILK_BUCKET);
             events.foodStart(new net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent.Start(p,milk,32));

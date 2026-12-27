@@ -49,7 +49,7 @@ public final class TechnologyBinding {
 
     private static Race raceArgument(String technology) {
         Race race = Race.parse(technology);
-        if (race == null || race == Race.VAMPIRE) {
+        if (race == null || race == Race.VESPERIS) {
             throw new IllegalArgumentException("Technology must be zombie, skeleton, enderman or arthropod: " + technology);
         }
         return race;

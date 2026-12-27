@@ -14,7 +14,7 @@ public final class ClientState {
         var mc=Minecraft.getInstance();
         if(mc.level!=null){Player player=mc.level.getPlayerByUUID(p.player());if(player!=null){
             player.getPersistentData().putString("mp_race",p.race());
-            player.getPersistentData().putBoolean("mp_vampire_bat_form",p.bat());
+            player.getPersistentData().putBoolean("mp_vesperis_bat_form",p.bat());
             player.refreshDimensions();
         }}
         if(p.open())pendingOpen=true;
@@ -25,10 +25,10 @@ public final class ClientState {
             String id=RACES.get(p.getUUID());
             if(id!=null && !id.equals(p.getPersistentData().getString("mp_race"))){p.getPersistentData().putString("mp_race",id);p.refreshDimensions();}
             Boolean bat=BATS.get(p.getUUID());
-            if(bat!=null && bat!=p.getPersistentData().getBoolean("mp_vampire_bat_form")){p.getPersistentData().putBoolean("mp_vampire_bat_form",bat);}
+            if(bat!=null && bat!=p.getPersistentData().getBoolean("mp_vesperis_bat_form")){p.getPersistentData().putBoolean("mp_vesperis_bat_form",bat);}
         }
         if(pendingOpen && mc.screen==null){pendingOpen=false;mc.setScreen(new ArchiveScreen());}
     }
-    public static boolean isBatForm(Player p){return p!=null && p.getPersistentData().getBoolean("mp_vampire_bat_form");}
+    public static boolean isBatForm(Player p){return p!=null && p.getPersistentData().getBoolean("mp_vesperis_bat_form");}
     public static void clear(){RACES.clear();BATS.clear();pendingOpen=false;ClientEvents.clear();}
 }
