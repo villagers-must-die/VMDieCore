@@ -38,7 +38,6 @@
   "monsterperspective.message.bat_form_enter": "Bat form: double-tap jump to fly, hold Shift and land to return.",
   "monsterperspective.message.bat_form_exit": "Returned to your Vesperis form.",
   "monsterperspective.message.frenzy_start": "Death frenzy: you will die in 5 seconds.",
-  "monsterperspective.message.frenzy_cancel": "Death frenzy ended.",
   "monsterperspective.message.tech_0": "Not enough health to extract a pearl.",
   "monsterperspective.message.tech_1": "Soul captured.",
   "monsterperspective.message.revive": "Flesh reconstruction complete; the substitute golem was consumed.",

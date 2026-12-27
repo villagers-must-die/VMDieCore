@@ -99,7 +99,6 @@ public final class RaceEvents {
     @SubscribeEvent public void respawn(PlayerEvent.PlayerRespawnEvent e){if(e.getEntity() instanceof ServerPlayer p){
         applyAttributes(p);p.refreshDimensions();
         if(!VesperisBatForm.isBat(p))VesperisBatForm.clearTransient(p);
-        ZombieFrenzy.clear(p);
         Network.sync(p);
     }}
     @SubscribeEvent public void dimension(PlayerEvent.PlayerChangedDimensionEvent e){if(e.getEntity() instanceof ServerPlayer p){

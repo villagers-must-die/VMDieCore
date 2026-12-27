@@ -7,6 +7,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import org.dishanhai.vmdiecore.VMDieCore;
 
 /**
  * Zombie death frenzy: a lethal hit is intercepted at LivingDeathEvent, the player stays at 1 HP and
@@ -44,6 +45,9 @@ public final class ZombieFrenzy {
         if (event.getEntity().level().isClientSide() || !(event.getEntity() instanceof ServerPlayer p)) return;
         if (p.isSpectator()) return;
         if (isBypassed(p)) {
+            VMDieCore.LOGGER.info("[frenzy] bypass death player={} bypass={} cure={} killCommand={}",
+                    p.getGameProfile().getName(), p.getPersistentData().getBoolean(BYPASS),
+                    p.getPersistentData().getBoolean(CURE_DEATH), p.getPersistentData().getBoolean(KILL_COMMAND));
             clear(p);
             return;
         }
@@ -51,8 +55,11 @@ public final class ZombieFrenzy {
         if (!zombie && !isActive(p)) return;
         boolean first = !isActive(p);
         if (first) {
+            long until = now(p) + DURATION_TICKS;
             p.getPersistentData().putBoolean(ACTIVE, true);
-            p.getPersistentData().putLong(UNTIL, now(p) + DURATION_TICKS);
+            p.getPersistentData().putLong(UNTIL, until);
+            VMDieCore.LOGGER.info("[frenzy] start player={} until={} dimension={}",
+                    p.getGameProfile().getName(), until, p.level().dimension().location());
         }
         event.setCanceled(true);
         p.setHealth(1.0F);
@@ -68,11 +75,7 @@ public final class ZombieFrenzy {
         if (event.getEntity().level().isClientSide()) return;
         if (!(event.getEntity() instanceof ServerPlayer p)) return;
         if (!isActive(p) || isBypassed(p)) return;
-        // Healed since activation: cancel the pending death; this hit may then start a fresh frenzy.
-        if (p.getHealth() > 1.0F) {
-            clear(p);
-            return;
-        }
+        // Healing does not lift the frenzy: the pending death is guaranteed once triggered.
         event.setCanceled(true);
     }
 
@@ -85,20 +88,12 @@ public final class ZombieFrenzy {
 
     public static void tick(ServerPlayer player) {
         if (!isActive(player)) return;
-        if (isBypassed(player)) {
-            clear(player);
-            return;
-        }
         if (!player.isAlive() || player.isDeadOrDying()) {
+            VMDieCore.LOGGER.info("[frenzy] cleared without timer death player={}", player.getGameProfile().getName());
             clear(player);
             return;
         }
-        // Healed or revived by another mechanic: cancel the pending death instead of leaving a stale timer.
-        if (player.getHealth() > 1.0F) {
-            clear(player);
-            RaceEvents.message(player, "monsterperspective.message.frenzy_cancel");
-            return;
-        }
+        // Healing/revival does not cancel an active frenzy: once started the death is guaranteed.
         if (now(player) >= player.getPersistentData().getLong(UNTIL)) {
             finish(player);
         }
@@ -109,6 +104,7 @@ public final class ZombieFrenzy {
         var data = player.getPersistentData();
         data.putBoolean(BYPASS, true);
         player.invulnerableTime = 0;
+        VMDieCore.LOGGER.info("[frenzy] final death player={} health={}", player.getGameProfile().getName(), player.getHealth());
         try {
             // Vanilla kill path: goes through hurt -> die -> LivingDeathEvent, so TechEvents and
             // Integration.tryRevive still run; the bypass marker stops this listener from intercepting.
@@ -116,6 +112,7 @@ public final class ZombieFrenzy {
         } finally {
             data.remove(BYPASS);
         }
+        VMDieCore.LOGGER.info("[frenzy] final death resolved player={} revived={}", player.getGameProfile().getName(), player.isAlive());
         clear(player);
     }
 

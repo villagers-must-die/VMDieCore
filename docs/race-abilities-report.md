@@ -88,11 +88,12 @@
   - **bypass 优先**：若 `mp_zombie_frenzy_bypass` / `mp_cure_death` / `mp_kill_command` 任一为真 → 不拦截，仅清理计时状态，事件继续进入 `TechEvents.kill` 与 `Integration.tryRevive`
   - 首次归零（僵尸且未激活）：写入 `active`、`until = 主世界 gameTime + 100`，取消事件，恢复 `health = 1`，清火，`invulnerableTime ≥ 20`，显示“死亡狂热”提示
   - 已激活且再次收到致死事件（例如换了种族）：继续取消，保持原计时
-- 濒死期间保护：`LivingIncomingDamageEvent` 取消（除 bypass 标记外，包括普通/环境/持续/虚空伤害）；收到伤害前若 `health > 1` 视为已被治疗，先清除狂热并放行本次伤害；`PlayerTickEvent.Post` 每 tick 检查：若 `health > 1` 则取消狂热
+- 濒死期间保护：`LivingIncomingDamageEvent` 取消（除 bypass 标记外，包括普通/环境/持续/虚空伤害）；治疗/回血不会减少或解除保护，也不会取消狂热（触发即锁定，直到计时结束）
 - 计时结束（`tick` 中 `now >= until`）：`finish()` 清除 active/until → 设置 `mp_zombie_frenzy_bypass` → `player.kill()`（原版 `LivingEntity.kill()` = `hurt(genericKill, MAX)`，会再次触发 `LivingDeathEvent`）→ `finally` 清除 bypass
 - 最终死亡事件中 `ZombieFrenzy` 因 bypass 不拦截；`TechEvents.kill` 正常执行（此前已加 `if (e.isCanceled()) return;` 防御性检查），`Integration.tryRevive` 的肉傀儡复活逻辑照常运行。首次归零事件已取消，因此**不会**提前消耗肉傀儡
-- 若计时期间被其他机制治疗/复活：生命 > 1 时取消计时；最终死亡时被肉傀儡复活（本身就会取消死亡并回满）后状态清理；计时状态在退出/重登后保留，按主世界游戏时间判断，超时后登录第一 tick 即结算（`PlayerTickEvent.Post`）
-- 死亡/重生克隆：`PlayerEvent.Clone`（死亡）跳过所有狂热瞬态键并清理；`PlayerRespawnEvent` 再清理一次
+- **狂热触发后无法解除**：计时期间被治疗/回血（含自然恢复、和平难度恢复、药水、其他模组治疗）、换种族、维度切换、非死亡重生事件、退出重登都不会取消狂热，计时到期一定会通过 `player.kill()` 触发此次死亡（即使已恢复到满血）；只有 bypass 致死事件（`/kill`、金苹果治愈）或最终死亡结算才清理状态。最终死亡时被肉傀儡复活（本身会取消死亡并回满）后状态清理；计时状态在退出/重登后保留，按主世界游戏时间判断，超时后登录第一 tick 即结算（`PlayerTickEvent.Post`）
+- 调试日志：狂热开始/最终死亡/bypass 均以 `[frenzy]` 前缀写入 `latest.log`（如 `[frenzy] start player=… until=…`、`[frenzy] final death player=… health=…`、`[frenzy] final death resolved … revived=…`）
+- 死亡/重生克隆：`PlayerEvent.Clone`（死亡）跳过所有狂热瞬态键并清理；`PlayerRespawnEvent` 不再清空已激活的狂热（避免末地传送门等非死亡重生清掉计时）
 - 换种族不能逃避：`active` 期间致死事件仍被拦截、tick 仍继续计时，最终死亡不检查当前种族
 
 ### 指令击杀与内部 `kill()` 的区分依据（已核对源码）
@@ -107,7 +108,7 @@
 
 ### 已自动验证的测试
 
-- `zombieFrenzyDelaysDeath`：首次致死→1 HP 且未死亡；后续伤害被阻止；治疗取消；再次致死→计时到期真实死亡
+- `zombieFrenzyDelaysDeath`：首次致死→1 HP 且未死亡；后续伤害被阻止；治疗到满血不取消狂热且继续阻止伤害；非死亡重生事件不取消；计时到期即使满血也触发真实死亡
 - `zombieFrenzyCommandKillBypasses`：通过反射调用真实 `KillCommand.kill`（经过 Mixin 标记）→ 立即死亡、狂热清除
 - `zombieFrenzyCureDeathBypasses`：`mp_cure_death` 流程（内部 `kill()`）→ 立即死亡、不拦截
 - `zombieFrenzyFleshGolemOnlyAtFinalDeath`：首次归零不消耗肉傀儡；把截止时间改为已过期并 tick → 最终死亡事件中肉傀儡才被消耗，玩家满血在傀儡位置复活
@@ -155,11 +156,11 @@
 
 - **最终死亡伤害源**：计时结束用 `player.kill()`（`genericKill`），死亡消息为通用击杀信息，不恢复原始伤害类型；如需要保留原始死因文字可后续把伤害类型/来源 UUID 持久化并在结算时重建 `DamageSource`
 - **图腾**：拥有不死图腾的僵尸在首次致死时由原版图腾先触发（不进入狂热）；如希望图腾也无法规避，可改为在伤害结算前拦截
-- **治疗判定**：以“生命 > 1”判定被治疗/复活；自然恢复/药水等都会取消狂热；若治疗与致死伤害发生在同一 tick，`LivingIncomingDamageEvent` 中会先检测到生命 > 1 取消旧狂热并放行该次伤害（若仍致死会重新开始狂热）
+- **治疗不解除狂热**：触发后状态锁定，即使自然恢复/和平难度恢复/药水/其他模组治疗到满血，5 秒到期仍会通过 `player.kill()` 触发死亡；目前只有 bypass 死亡（`/kill`、金苹果治愈）或最终死亡/肉傀儡复活结算会清理状态
 - **`/kill` 标记**：通过 `KillCommand.kill` 的 Mixin 实现；其他模组直接调用 `kill()`/`hurt(genericKill)` 不会设置标记，因此不会被当作指令击杀
 - **蝙蝠形态与装备**：蝙蝠形态不渲染人形装备；第一人称仅取消 `RenderArmEvent`，手持物品渲染未额外隐藏（按需再调整）
 - **蝙蝠形态跨会话策略**：正常退出服务器时退出形态；若存档在退出前已写入状态（崩溃/强杀），下次登录会恢复到蝙蝠形态并重新应用 6 上限与飞行（保持一致而非丢失）
-- **末地传送门**：非死亡 Clone 保留蝙蝠/狂热状态；普通重生事件会清空狂热
+- **末地传送门**：非死亡 Clone 保留蝙蝠/狂热状态；非死亡重生的 `PlayerRespawnEvent` 也不再清空狂热，计时/死亡结算才清理
 - **属性兼容**：蝙蝠形态每次 tick 校正最终上限为 6；其他模组若在形态期间动态调整最大生命值，会以 6 为准并裁剪当前生命
 - **客户端输入**：双击通过消耗跳跃键 click 队列检测；若其他模组也消耗跳跃键 click 可能产生竞争；原版跳跃/飞行使用按键按下状态，不受影响
 - **网络兼容**：`Sync` 包新增字段与 `BatFormRequest`，客户端/服务端需同时更新（同一 jar）

@@ -170,15 +170,17 @@ public final class MonsterGameTests {
         p.invulnerableTime=0;
         boolean damaged=p.hurt(p.damageSources().genericKill(),10000.0F);
         h.assertTrue(!damaged && ZombieFrenzy.isActive(p) && Math.abs(p.getHealth()-1.0F)<0.001F,"Frenzy blocks further damage");
-        p.setHealth(5.0F);
+        p.setHealth(20.0F);
         ZombieFrenzy.tick(p);
-        h.assertTrue(!ZombieFrenzy.isActive(p) && p.isAlive(),"Healing cancels the death frenzy");
-        p.setHealth(20.0F);p.invulnerableTime=0;
-        p.hurt(p.damageSources().genericKill(),10000.0F);
-        h.assertTrue(ZombieFrenzy.isActive(p),"Frenzy restarts on the next lethal hit");
+        h.assertTrue(ZombieFrenzy.isActive(p) && Math.abs(p.getHealth()-20.0F)<0.001F,"Healing does not cancel the death frenzy");
+        p.invulnerableTime=0;
+        boolean damagedAfterHeal=p.hurt(p.damageSources().genericKill(),10000.0F);
+        h.assertTrue(!damagedAfterHeal && ZombieFrenzy.isActive(p) && Math.abs(p.getHealth()-20.0F)<0.001F,"Frenzy still blocks damage after healing");
+        new RaceEvents().respawn(new net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerRespawnEvent(p,false));
+        h.assertTrue(ZombieFrenzy.isActive(p),"A non-death respawn event does not cancel the pending frenzy");
         p.getPersistentData().putLong("mp_zombie_frenzy_until",p.server.overworld().getGameTime()-1);
         ZombieFrenzy.tick(p);
-        h.assertTrue(p.isDeadOrDying(),"Timer expiry causes the real death");
+        h.assertTrue(p.isDeadOrDying(),"Timer expiry triggers death even after being healed to full health");
         h.assertTrue(!ZombieFrenzy.isActive(p),"Frenzy state is cleared after the final death");
         h.succeed();
     }
