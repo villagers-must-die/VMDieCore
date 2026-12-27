@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class EntityMixin {
     @Inject(method="isInvisible",at=@At("HEAD"),cancellable=true)
     private void mp$unclothed(CallbackInfoReturnable<Boolean> ci){
-        if((Object)this instanceof Player p && Race.of(p)==Race.VAMPIRE && !p.getPersistentData().getBoolean("mp_preview")){
+        if((Object)this instanceof Player p && Race.of(p)==Race.VAMPIRE && !p.getPersistentData().getBoolean("mp_preview") && !p.getPersistentData().getBoolean("mp_vampire_bat_form")){
             if(!p.getMainHandItem().isEmpty() || !p.getOffhandItem().isEmpty())return;
             for(ItemStack stack:p.getArmorSlots())if(!stack.isEmpty())return;
             ci.setReturnValue(true);

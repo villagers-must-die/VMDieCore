@@ -35,6 +35,8 @@ public final class RaceEvents {
             message(p,"monsterperspective.message.race_2");return false;
         }
         float fraction=p.getHealth()/p.getMaxHealth();
+        VampireBatForm.onRaceChange(p,r);
+        fraction=p.getHealth()/p.getMaxHealth();
         p.getPersistentData().putString("mp_race",r.id());
         p.getPersistentData().putLong("mp_change_after",p.serverLevel().getGameTime()+20L*MonsterPerspective.CHANGE_COOLDOWN.get());
         applyAttributes(p);
@@ -67,17 +69,43 @@ public final class RaceEvents {
         if(e.getEntity() instanceof ServerPlayer p){
             if(Race.of(p)==null)p.getPersistentData().putString("mp_race",Race.ZOMBIE.id());
             applyAttributes(p);p.refreshDimensions();
+            VampireBatForm.restoreOnLogin(p);
             for(ServerPlayer other:p.getServer().getPlayerList().getPlayers())PacketDistributor.sendToPlayer(p,Network.packet(other,false));
             Network.sync(p);
         }
     }
+    @SubscribeEvent public void logout(PlayerEvent.PlayerLoggedOutEvent e){if(e.getEntity() instanceof ServerPlayer p)VampireBatForm.onLogout(p);}
     @SubscribeEvent public void track(PlayerEvent.StartTracking e){if(e.getEntity() instanceof ServerPlayer p && e.getTarget() instanceof ServerPlayer t)PacketDistributor.sendToPlayer(p,Network.packet(t,false));}
     @SubscribeEvent public void clone(PlayerEvent.Clone e){
         var old=e.getOriginal().getPersistentData();
-        for(String key:old.getAllKeys())if(key.startsWith("mp_"))e.getEntity().getPersistentData().put(key,old.get(key).copy());
+        var now=e.getEntity().getPersistentData();
+        boolean death=e.isWasDeath();
+        for(String key:old.getAllKeys()){
+            if(!key.startsWith("mp_"))continue;
+            if(death && (contains(VampireBatForm.TRANSIENT_KEYS,key) || contains(ZombieFrenzy.TRANSIENT_KEYS,key)))continue;
+            now.put(key,old.get(key).copy());
+        }
+        if(e.getEntity() instanceof ServerPlayer p){
+            if(death){
+                VampireBatForm.clearTransient(p);
+                ZombieFrenzy.clearTransient(p);
+            }else if(VampireBatForm.isBat(p)){
+                VampireBatForm.restoreOnLogin(p);
+            }
+        }
     }
-    @SubscribeEvent public void respawn(PlayerEvent.PlayerRespawnEvent e){if(e.getEntity() instanceof ServerPlayer p){applyAttributes(p);p.refreshDimensions();Network.sync(p);}}
-    @SubscribeEvent public void dimension(PlayerEvent.PlayerChangedDimensionEvent e){if(e.getEntity() instanceof ServerPlayer p){p.refreshDimensions();Network.sync(p);}}
+    private static boolean contains(String[] keys,String key){for(String k:keys)if(k.equals(key))return true;return false;}
+    @SubscribeEvent public void respawn(PlayerEvent.PlayerRespawnEvent e){if(e.getEntity() instanceof ServerPlayer p){
+        applyAttributes(p);p.refreshDimensions();
+        if(!VampireBatForm.isBat(p))VampireBatForm.clearTransient(p);
+        ZombieFrenzy.clear(p);
+        Network.sync(p);
+    }}
+    @SubscribeEvent public void dimension(PlayerEvent.PlayerChangedDimensionEvent e){if(e.getEntity() instanceof ServerPlayer p){
+        p.refreshDimensions();
+        VampireBatForm.onDimensionChange(p);
+        Network.sync(p);
+    }}
     public static boolean isExposedToSun(Player p){
         BlockPos eyes=BlockPos.containing(p.getX(),p.getEyeY(),p.getZ());
         return p.level().dimensionType().hasSkyLight() && p.level().isDay()
@@ -85,7 +113,9 @@ public final class RaceEvents {
             && !p.isInWaterOrBubble() && !p.isInPowderSnow;
     }
     @SubscribeEvent public void tick(PlayerTickEvent.Post e){
-        Player p=e.getEntity();Race r=Race.of(p);if(r==null || !p.isAlive())return;
+        Player p=e.getEntity();
+        if(p instanceof ServerPlayer sp && !p.level().isClientSide) VampireBatForm.tick(sp);
+        Race r=Race.of(p);if(r==null || !p.isAlive())return;
         // Fluid movement must be predicted by the local client as well as simulated on the server.
         // Exempt flight-capable players before takeoff as well: forcing them down while the
         // double-jump is being processed can land them again and cancel creative flight.

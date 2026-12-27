@@ -86,6 +86,127 @@ public final class MonsterGameTests {
             h.assertTrue(!race.canUseFreecam(),race+" must not use freecam");
         h.succeed();
     }
+    @GameTest(template="empty") public static void vampireBatFormScalesHealthAndFlight(GameTestHelper h){
+        var p=serverPlayer(h,Race.VAMPIRE);
+        p.getAbilities().mayfly=false;p.getAbilities().flying=false;p.setHealth(10.0F);
+        h.assertTrue(VampireBatForm.enter(p),"Vampire enters bat form");
+        h.assertTrue(VampireBatForm.isBat(p),"Bat form state is set");
+        h.assertTrue(Math.abs(p.getMaxHealth()-6.0F)<0.001F,"Bat form max health is 6");
+        h.assertTrue(Math.abs(p.getHealth()-3.0F)<0.001F,"10/20 becomes 3/6");
+        h.assertTrue(p.getAbilities().mayfly,"Bat form grants creative-like flight");
+        p.setHealth(1.0F);
+        VampireBatForm.exit(p);
+        h.assertTrue(!VampireBatForm.isBat(p),"Bat form exited");
+        h.assertTrue(Math.abs(p.getMaxHealth()-20.0F)<0.001F,"Max health restored to 20");
+        h.assertTrue(Math.abs(p.getHealth()-(10.0F/3.0F))<0.001F,"1/6 restores to 10/3 of 20");
+        h.assertTrue(!p.getAbilities().mayfly && !p.getAbilities().flying,"Granted flight is revoked");
+        var nonVampire=serverPlayer(h,Race.ZOMBIE);
+        h.assertTrue(!VampireBatForm.enter(nonVampire),"Non-vampire cannot enter bat form");
+        var flyer=serverPlayer(h,Race.VAMPIRE);flyer.getAbilities().mayfly=true;flyer.getAbilities().flying=true;
+        h.assertTrue(VampireBatForm.enter(flyer),"Flying vampire enters bat form");
+        VampireBatForm.exit(flyer);
+        h.assertTrue(flyer.getAbilities().mayfly && flyer.getAbilities().flying,"Existing flight permissions are preserved");
+        h.succeed();
+    }
+    @GameTest(template="empty") public static void vampireBatFormExitsOnRaceChange(GameTestHelper h){
+        var p=serverPlayer(h,Race.VAMPIRE);p.setHealth(20.0F);
+        h.assertTrue(VampireBatForm.enter(p),"Vampire enters bat form");
+        RaceEvents.choose(p,Race.ZOMBIE,true);
+        h.assertTrue(!VampireBatForm.isBat(p),"Leaving the vampire race exits bat form");
+        h.assertTrue(Math.abs(p.getMaxHealth()-20.0F)<0.001F,"Max health restored after race change");
+        h.succeed();
+    }
+    @GameTest(template="empty") public static void vampireBatFormClearsOnDeathClone(GameTestHelper h){
+        var p=serverPlayer(h,Race.VAMPIRE);p.setHealth(10.0F);
+        h.assertTrue(VampireBatForm.enter(p),"Vampire enters bat form");
+        var clone=serverPlayer(h,Race.VAMPIRE);
+        new RaceEvents().clone(new net.neoforged.neoforge.event.entity.player.PlayerEvent.Clone(clone,p,true));
+        h.assertTrue(!VampireBatForm.isBat(clone),"Death respawn clears bat form");
+        h.assertTrue(Math.abs(clone.getMaxHealth()-20.0F)<0.001F,"Death respawn does not keep the bat health cap");
+        h.succeed();
+    }
+    @GameTest(template="empty") public static void vampireBatFormShiftLandingExits(GameTestHelper h){
+        var p=serverPlayer(h,Race.VAMPIRE);p.setHealth(20.0F);
+        h.assertTrue(VampireBatForm.enter(p),"Vampire enters bat form");
+        p.setOnGround(false);p.setShiftKeyDown(true);VampireBatForm.tick(p);
+        h.assertTrue(VampireBatForm.isBat(p),"Shift in the air does not exit bat form");
+        p.setOnGround(true);VampireBatForm.tick(p);
+        h.assertTrue(!VampireBatForm.isBat(p),"Shift while landed exits bat form");
+        h.assertTrue(!p.getAbilities().mayfly,"Granted flight is revoked on landing");
+        h.succeed();
+    }
+    @GameTest(template="empty") public static void vampireBatFormRestoresOnLogin(GameTestHelper h){
+        var p=serverPlayer(h,Race.VAMPIRE);p.setHealth(10.0F);
+        h.assertTrue(VampireBatForm.enter(p),"Vampire enters bat form");
+        var max=p.getAttribute(Attributes.MAX_HEALTH);if(max!=null)max.removeModifier(MonsterPerspective.id("vampire_bat_health"));
+        p.getAbilities().mayfly=false;p.onUpdateAbilities();
+        h.assertTrue(Math.abs(p.getMaxHealth()-20.0F)<0.01F,"Modifier removed to simulate a reconnect");
+        VampireBatForm.restoreOnLogin(p);
+        h.assertTrue(Math.abs(p.getMaxHealth()-6.0F)<0.01F,"Bat health cap restored after reconnect");
+        h.assertTrue(p.getAbilities().mayfly,"Bat flight restored after reconnect");
+        h.assertTrue(Math.abs(p.getHealth()-3.0F)<0.01F,"Saved bat health is kept");
+        h.succeed();
+    }
+    @GameTest(template="empty") public static void zombieFrenzyDelaysDeath(GameTestHelper h){
+        var p=serverPlayer(h,Race.ZOMBIE);p.setHealth(20.0F);p.invulnerableTime=0;
+        p.hurt(p.damageSources().genericKill(),10000.0F);
+        h.assertTrue(ZombieFrenzy.isActive(p),"Lethal damage starts death frenzy");
+        h.assertTrue(p.isAlive() && Math.abs(p.getHealth()-1.0F)<0.001F,"Zombie survives at 1 HP");
+        p.invulnerableTime=0;
+        boolean damaged=p.hurt(p.damageSources().genericKill(),10000.0F);
+        h.assertTrue(!damaged && ZombieFrenzy.isActive(p) && Math.abs(p.getHealth()-1.0F)<0.001F,"Frenzy blocks further damage");
+        p.setHealth(5.0F);
+        ZombieFrenzy.tick(p);
+        h.assertTrue(!ZombieFrenzy.isActive(p) && p.isAlive(),"Healing cancels the death frenzy");
+        p.setHealth(20.0F);p.invulnerableTime=0;
+        p.hurt(p.damageSources().genericKill(),10000.0F);
+        h.assertTrue(ZombieFrenzy.isActive(p),"Frenzy restarts on the next lethal hit");
+        p.getPersistentData().putLong("mp_zombie_frenzy_until",p.server.overworld().getGameTime()-1);
+        ZombieFrenzy.tick(p);
+        h.assertTrue(p.isDeadOrDying(),"Timer expiry causes the real death");
+        h.assertTrue(!ZombieFrenzy.isActive(p),"Frenzy state is cleared after the final death");
+        h.succeed();
+    }
+    @GameTest(template="empty") public static void zombieFrenzyCommandKillBypasses(GameTestHelper h){
+        var p=serverPlayer(h,Race.ZOMBIE);p.setHealth(20.0F);p.invulnerableTime=0;
+        p.hurt(p.damageSources().genericKill(),10000.0F);
+        h.assertTrue(ZombieFrenzy.isActive(p),"Frenzy is active before /kill");
+        try{
+            var kill=net.minecraft.server.commands.KillCommand.class.getDeclaredMethod("kill",
+                    net.minecraft.commands.CommandSourceStack.class,java.util.Collection.class);
+            kill.setAccessible(true);
+            kill.invoke(null,p.createCommandSourceStack(),java.util.List.of(p));
+        }catch(ReflectiveOperationException ex){throw new RuntimeException(ex);}
+        h.assertTrue(p.isDeadOrDying(),"Vanilla /kill bypasses the death frenzy");
+        h.assertTrue(!ZombieFrenzy.isActive(p),"Frenzy state cleared after /kill");
+        h.succeed();
+    }
+    @GameTest(template="empty") public static void zombieFrenzyCureDeathBypasses(GameTestHelper h){
+        var p=serverPlayer(h,Race.ZOMBIE);p.setHealth(20.0F);p.invulnerableTime=0;
+        p.hurt(p.damageSources().genericKill(),10000.0F);
+        h.assertTrue(ZombieFrenzy.isActive(p),"Frenzy is active before the cure");
+        p.getPersistentData().putBoolean("mp_cure_death",true);
+        try{p.kill();}finally{p.getPersistentData().remove("mp_cure_death");}
+        h.assertTrue(p.isDeadOrDying(),"Golden-apple cure death bypasses the frenzy");
+        h.assertTrue(!ZombieFrenzy.isActive(p),"Frenzy state cleared after the cure death");
+        h.succeed();
+    }
+    @GameTest(template="empty") public static void zombieFrenzyFleshGolemOnlyAtFinalDeath(GameTestHelper h){
+        if(!net.neoforged.fml.ModList.get().isLoaded("modulargolems")){h.succeed();return;}
+        var p=serverPlayer(h,Race.ZOMBIE);p.setHealth(20.0F);p.invulnerableTime=0;
+        var g=golem(h,"flesh",p);var location=g.position();
+        p.hurt(p.damageSources().genericKill(),10000.0F);
+        h.assertTrue(ZombieFrenzy.isActive(p),"Frenzy starts on lethal damage");
+        h.assertTrue(g.isAlive() && !g.isRemoved(),"Flesh golem is not consumed before the final death");
+        h.assertTrue(!p.isDeadOrDying(),"Player survives the first lethal hit");
+        p.getPersistentData().putLong("mp_zombie_frenzy_until",p.server.overworld().getGameTime()-1);
+        ZombieFrenzy.tick(p);
+        h.assertTrue(g.isRemoved(),"Flesh golem is consumed at the final death");
+        h.assertTrue(p.isAlive() && Math.abs(p.getHealth()-p.getMaxHealth())<0.001F,"Owner is revived at the final death");
+        h.assertTrue(p.position().distanceTo(location)<0.1,"Owner is moved to the golem location");
+        h.assertTrue(!ZombieFrenzy.isActive(p),"Frenzy state cleared after revival");
+        h.succeed();
+    }
     private static Player player(GameTestHelper h,Race race){
         Player p=h.makeMockPlayer(GameType.SURVIVAL);p.getPersistentData().putString("mp_race",race.id());RaceEvents.applyAttributes(p);p.refreshDimensions();p.setHealth(p.getMaxHealth());return p;
     }
@@ -259,6 +380,10 @@ public final class MonsterGameTests {
         if(!net.neoforged.fml.ModList.get().isLoaded("modulargolems")){h.succeed();return;}
         var p=serverPlayer(h,Race.ZOMBIE);var g=golem(h,"flesh",p);var location=g.position();p.getInventory().add(new ItemStack(Items.DIAMOND));
         p.hurt(p.damageSources().genericKill(),10000);
+        h.assertTrue(ZombieFrenzy.isActive(p),"Lethal damage enters death frenzy");
+        h.assertTrue(!g.isRemoved(),"Flesh golem is not consumed on the first lethal hit");
+        p.getPersistentData().putLong("mp_zombie_frenzy_until",p.server.overworld().getGameTime()-1);
+        ZombieFrenzy.tick(p);
         h.assertTrue(p.isAlive()&&p.getHealth()==p.getMaxHealth(),"Flesh golem resurrects owner");h.assertTrue(g.isRemoved(),"Flesh golem consumed");
         h.assertTrue(p.position().distanceTo(location)<0.1,"Owner returns at golem location");h.assertTrue(p.getInventory().countItem(Items.DIAMOND)==1,"Inventory retained");h.succeed();
     }

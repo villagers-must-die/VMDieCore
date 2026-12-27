@@ -9,11 +9,11 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
 public final class Network {
-    public record Sync(UUID player, String race, boolean open) implements CustomPacketPayload {
+    public record Sync(UUID player, String race, boolean open, boolean bat) implements CustomPacketPayload {
         public static final Type<Sync> TYPE=new Type<>(MonsterPerspective.id("sync"));
         public static final StreamCodec<FriendlyByteBuf,Sync> CODEC=StreamCodec.of(
-            (b,p)->{b.writeUUID(p.player);b.writeUtf(p.race,32);b.writeBoolean(p.open);},
-            b->new Sync(b.readUUID(),b.readUtf(32),b.readBoolean()));
+            (b,p)->{b.writeUUID(p.player);b.writeUtf(p.race,32);b.writeBoolean(p.open);b.writeBoolean(p.bat);},
+            b->new Sync(b.readUUID(),b.readUtf(32),b.readBoolean(),b.readBoolean()));
         public Type<Sync> type(){return TYPE;}
     }
     public record Choose(String race) implements CustomPacketPayload {
@@ -27,6 +27,12 @@ public final class Network {
         public static final StreamCodec<FriendlyByteBuf,Open> CODEC=StreamCodec.unit(new Open());
         public Type<Open> type(){return TYPE;}
     }
+    /** Vampire client asks the server to enter bat form (double-tap jump); the server validates everything. */
+    public record BatFormRequest() implements CustomPacketPayload {
+        public static final Type<BatFormRequest> TYPE=new Type<>(MonsterPerspective.id("bat_form"));
+        public static final StreamCodec<FriendlyByteBuf,BatFormRequest> CODEC=StreamCodec.unit(new BatFormRequest());
+        public Type<BatFormRequest> type(){return TYPE;}
+    }
     public static void register(RegisterPayloadHandlersEvent e) {
         var r=e.registrar("1");
         r.playToClient(Sync.TYPE,Sync.CODEC,(p,c)->org.dishanhai.vmdiecore.monster.client.ClientState.accept(p));
@@ -37,7 +43,10 @@ public final class Network {
         r.playToServer(Open.TYPE,Open.CODEC,(p,c)->{
             if(c.player() instanceof ServerPlayer sp) RaceEvents.requestOpen(sp);
         });
+        r.playToServer(BatFormRequest.TYPE,BatFormRequest.CODEC,(p,c)->{
+            if(c.player() instanceof ServerPlayer sp) VampireBatForm.request(sp);
+        });
     }
-    public static Sync packet(ServerPlayer p,boolean open){return new Sync(p.getUUID(),p.getPersistentData().getString("mp_race"),open);}
+    public static Sync packet(ServerPlayer p,boolean open){return new Sync(p.getUUID(),p.getPersistentData().getString("mp_race"),open,VampireBatForm.isBat(p));}
     public static void sync(ServerPlayer p){PacketDistributor.sendToAllPlayers(packet(p,false));}
 }

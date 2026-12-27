@@ -55,6 +55,8 @@ public final class TechEvents {
     }
     @SubscribeEvent public void kill(LivingDeathEvent e){
         if(e.getEntity().level().isClientSide)return;
+        // Zombie death frenzy cancels the first lethal event; never run revive/curse logic on it.
+        if(e.isCanceled())return;
         // A cursed golem parts golem retaliates even when its bone parts revive it right after.
         Integration.tryCurseKill(e);
         if(Integration.tryRevive(e))return;

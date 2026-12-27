@@ -5,6 +5,7 @@ import org.dishanhai.vmdiecore.monster.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.world.entity.*;
+import net.minecraft.world.entity.ambient.Bat;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -14,9 +15,11 @@ import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
 
 public final class ClientEvents {
     private static final Map<UUID,LivingEntity> PROXIES=new HashMap<>();
+    private static final Map<UUID,Bat> BAT_PROXIES=new HashMap<>();
+    private static int lastJumpPress=-1000;
     private static final EquipmentSlot[] SPIDER_SLOTS={EquipmentSlot.HEAD,EquipmentSlot.CHEST,EquipmentSlot.LEGS,EquipmentSlot.FEET,EquipmentSlot.MAINHAND,EquipmentSlot.OFFHAND};
     private static final float[][] SPIDER_EQUIPMENT_POSITIONS={{0,1.02F,-0.48F},{0,1.0F,0.05F},{-0.30F,0.75F,0.42F},{0.30F,0.75F,0.42F},{-0.72F,0.55F,-0.35F},{0.72F,0.55F,-0.35F}};
-    public static void clear(){PROXIES.clear();}
+    public static void clear(){PROXIES.clear();BAT_PROXIES.clear();}
     private static LivingEntity proxy(Player p,Race r){
         LivingEntity proxy=PROXIES.get(p.getUUID());
         if(proxy==null || proxy.getType()!=r.model || proxy.level()!=p.level()){
@@ -28,6 +31,7 @@ public final class ClientEvents {
         var mc=Minecraft.getInstance();ClientState.tick();
         // Runs after Freecam's own ClientTickEvent.Post listener: non-skeleton races are toggled out at once.
         FreecamCompat.enforce(mc);
+        handleBatDoubleTap(mc);
         // Opening the archive is decided by the server: it needs operator rights (cheats) to be enabled.
         while(ClientEntrypoint.ARCHIVE.consumeClick())if(mc.player!=null)net.neoforged.neoforge.network.PacketDistributor.sendToServer(new Network.Open());
         soulSpeedParticles(mc);
@@ -51,9 +55,28 @@ public final class ClientEvents {
             p.getZ()+(random.nextDouble()-0.5D)*width,
             -movement.x*0.2D,0.1D,-movement.z*0.2D);
     }
+    /** Double-tapping the jump key enters vampire bat form; only the server may actually change state. */
+    private static void handleBatDoubleTap(Minecraft mc){
+        var p=mc.player;
+        if(p==null || mc.screen!=null || !p.isAlive() || p.isSpectator() || Race.of(p)!=Race.VAMPIRE || ClientState.isBatForm(p)){
+            lastJumpPress=-1000;return;
+        }
+        while(mc.options.keyJump.consumeClick()){
+            int now=p.tickCount;
+            if(lastJumpPress>=0 && now<lastJumpPress) lastJumpPress=-1000;
+            if(lastJumpPress>=0 && now-lastJumpPress<=MonsterPerspective.VAMPIRE_BAT_DOUBLE_TAP.get()){
+                lastJumpPress=-1000;
+                net.neoforged.neoforge.network.PacketDistributor.sendToServer(new Network.BatFormRequest());
+            }else{
+                lastJumpPress=now;
+            }
+        }
+    }
     @SubscribeEvent public void logout(ClientPlayerNetworkEvent.LoggingOut e){ClientState.clear();}
     @SubscribeEvent public void playerRender(RenderPlayerEvent.Pre e){
-        Player p=e.getEntity();Race r=Race.of(p);if(r==null || r.model==null || p.isSpectator() || p.getPersistentData().getBoolean("mp_preview"))return;
+        Player p=e.getEntity();
+        if(ClientState.isBatForm(p) && !p.getPersistentData().getBoolean("mp_preview")){renderBat(p,e);return;}
+        Race r=Race.of(p);if(r==null || r.model==null || p.isSpectator() || p.getPersistentData().getBoolean("mp_preview"))return;
         var mc=Minecraft.getInstance();
         LivingEntity proxy=proxy(p,r);if(proxy==null)return;
         float partial=e.getPartialTick();
@@ -77,6 +100,33 @@ public final class ClientEvents {
         var names=(org.dishanhai.vmdiecore.monster.mixin.EntityRendererInvoker)e.getRenderer();
         if(names.mp$showName(p))names.mp$nameTag(p,p.getDisplayName(),e.getPoseStack(),e.getMultiBufferSource(),e.getPackedLight(),partial);
     }
+    /** Client-side bat proxy: the player entity stays a Player; only this proxy is rendered. */
+    private static void renderBat(Player p,RenderPlayerEvent.Pre e){
+        var mc=Minecraft.getInstance();
+        Bat bat=BAT_PROXIES.get(p.getUUID());
+        if(bat==null || bat.level()!=p.level()){
+            bat=EntityType.BAT.create(p.level());
+            if(bat==null)return;
+            bat.setResting(false);
+            BAT_PROXIES.put(p.getUUID(),bat);
+        }
+        float partial=e.getPartialTick();
+        bat.tickCount=p.tickCount;
+        bat.setPos(p.getX(),p.getY(),p.getZ());
+        bat.xo=p.xo;bat.yo=p.yo;bat.zo=p.zo;
+        bat.setYRot(p.getYRot());bat.yRotO=p.yRotO;bat.setXRot(p.getXRot());bat.xRotO=p.xRotO;
+        bat.yBodyRot=p.yBodyRot;bat.yBodyRotO=p.yBodyRotO;bat.yHeadRot=p.yHeadRot;bat.yHeadRotO=p.yHeadRotO;
+        bat.hurtTime=p.hurtTime;bat.deathTime=p.deathTime;
+        bat.setInvisible(p.isInvisible());bat.setOnGround(p.onGround());bat.setSharedFlagOnFire(p.isOnFire());
+        bat.setDeltaMovement(p.getDeltaMovement());
+        bat.setResting(false);
+        bat.flyAnimationState.startIfStopped(p.tickCount);bat.restAnimationState.stop();
+        e.setCanceled(true);
+        @SuppressWarnings("unchecked") EntityRenderer<Bat> renderer=(EntityRenderer<Bat>)(EntityRenderer<?>)mc.getEntityRenderDispatcher().getRenderer(bat);
+        renderer.render(bat,p.getYRot(),partial,e.getPoseStack(),e.getMultiBufferSource(),e.getPackedLight());
+        var names=(org.dishanhai.vmdiecore.monster.mixin.EntityRendererInvoker)e.getRenderer();
+        if(names.mp$showName(p))names.mp$nameTag(p,p.getDisplayName(),e.getPoseStack(),e.getMultiBufferSource(),e.getPackedLight(),partial);
+    }
     // SpiderRenderer has no humanoid armor or held-item layers. Show the actual
     // equipped item models on its body so other players can identify each slot.
     private static void renderSpiderEquipment(Player player,RenderPlayerEvent.Pre event){
@@ -97,6 +147,7 @@ public final class ClientEvents {
         if(e.getName().equals(net.minecraft.resources.ResourceLocation.withDefaultNamespace("food_level")) && Minecraft.getInstance().player!=null && Race.of(Minecraft.getInstance().player)==Race.SKELETON)e.setCanceled(true);
     }
     @SubscribeEvent public void arm(RenderArmEvent e){
+        if(ClientState.isBatForm(e.getPlayer())){e.setCanceled(true);return;}
         Race race=Race.of(e.getPlayer());if(race==null || race.model==null)return;
         if(race==Race.ARTHROPOD){e.setCanceled(true);return;}
         var mc=Minecraft.getInstance();var proxy=proxy(e.getPlayer(),race);if(proxy==null)return;

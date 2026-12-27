@@ -27,7 +27,7 @@ public final class Commands {
             .then(literal("race").requires(s->s.hasPermission(2)).then(argument("player",EntityArgument.player())
                 .then(argument("race",StringArgumentType.word()).suggests((c,b)->{for(Race r:Race.values())b.suggest(r.commandId());b.suggest("reset");return b.buildFuture();})
                     .executes(c->{var p=EntityArgument.getPlayer(c,"player");String id=StringArgumentType.getString(c,"race");Race r=Race.parse(id);
-                        if("reset".equals(id)){p.getPersistentData().putString("mp_race",Race.ZOMBIE.id());p.getPersistentData().putLong("mp_change_after",0L);RaceEvents.applyAttributes(p);p.setHealth(Math.min(p.getHealth(),p.getMaxHealth()));p.refreshDimensions();Network.sync(p);return 1;}
+                        if("reset".equals(id)){VampireBatForm.exit(p);p.getPersistentData().putString("mp_race",Race.ZOMBIE.id());p.getPersistentData().putLong("mp_change_after",0L);RaceEvents.applyAttributes(p);p.setHealth(Math.min(p.getHealth(),p.getMaxHealth()));p.refreshDimensions();Network.sync(p);return 1;}
                         if(r==null){c.getSource().sendFailure(Component.translatable("monsterperspective.command.unknown_race"));return 0;}return RaceEvents.choose(p,r,true)?1:0;
                     })))));
         // Player-facing race change used by quest rewards: applies the race directly, no archive screen.

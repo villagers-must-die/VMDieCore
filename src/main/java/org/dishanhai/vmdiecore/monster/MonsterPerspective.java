@@ -39,12 +39,13 @@ public final class MonsterPerspective {
         RECIPES.register("silk_enchant", ()->new SimpleCraftingRecipeSerializer<>(SilkRecipe::new));
     public static final ModConfigSpec SPEC;
     public static final ModConfigSpec.BooleanValue RESELECT;
-    public static final ModConfigSpec.IntValue CHANGE_COOLDOWN, BONE_COOLDOWN;
+    public static final ModConfigSpec.IntValue CHANGE_COOLDOWN, BONE_COOLDOWN, VAMPIRE_BAT_DOUBLE_TAP;
     static {
         var b=new ModConfigSpec.Builder();
         RESELECT=b.comment("Allow players to change race in the archive.").define("allowReselection", true);
         CHANGE_COOLDOWN=b.comment("Race change cooldown in seconds.").defineInRange("raceChangeCooldown", 60, 0, 3600);
         BONE_COOLDOWN=b.comment("Bone golem resurrection cooldown in seconds.").defineInRange("boneReviveCooldown",30,1,36000);
+        VAMPIRE_BAT_DOUBLE_TAP=b.comment("Double-tap jump window in ticks for the vampire bat form.").defineInRange("vampireBatDoubleTapTicks",6,2,20);
         SPEC=b.build();
         TABS.register("archive", ()->CreativeModeTab.builder().title(net.minecraft.network.chat.Component.translatable("itemGroup.monsterperspective.archive"))
             .icon(()->FULL_SOUL.toStack()).displayItems((p,o)->ITEMS.getEntries().forEach(i->o.accept(i.get()))).build());
@@ -56,6 +57,7 @@ public final class MonsterPerspective {
         container.registerConfig(ModConfig.Type.SERVER,SPEC,"monsterperspective-server.toml");
         bus.addListener(Network::register);
         NeoForge.EVENT_BUS.register(new RaceEvents());
+        NeoForge.EVENT_BUS.register(new ZombieFrenzy());
         NeoForge.EVENT_BUS.register(new TechEvents());
         NeoForge.EVENT_BUS.register(new AnvilBookEvents());
         NeoForge.EVENT_BUS.register(new Commands());
