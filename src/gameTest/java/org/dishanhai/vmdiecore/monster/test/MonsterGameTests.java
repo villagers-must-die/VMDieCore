@@ -138,6 +138,19 @@ public final class MonsterGameTests {
         h.assertTrue(!p.getAbilities().mayfly && !p.getAbilities().flying,"Flight granted by the race is revoked when leaving Vesperis");
         h.succeed();
     }
+    @GameTest(template="empty") public static void vesperisBatFormHitboxMatchesBat(GameTestHelper h){
+        var p=serverPlayer(h,Race.VESPERIS);p.setHealth(20.0F);
+        VesperisFlight.ensure(p);p.getAbilities().flying=true;
+        VesperisBatForm.tick(p);
+        h.assertTrue(VesperisBatForm.isBat(p),"Flying Vesperis enters bat form");
+        h.assertTrue(Math.abs(p.getBbWidth()-0.5F)<0.001F,"Bat form width matches vanilla bat");
+        h.assertTrue(Math.abs(p.getBbHeight()-0.9F)<0.001F,"Bat form height matches vanilla bat");
+        h.assertTrue(Math.abs(p.getEyeHeight()-0.45F)<0.001F,"Bat form eye height matches vanilla bat");
+        p.setOnGround(true);p.setShiftKeyDown(true);VesperisBatForm.tick(p);
+        h.assertTrue(!VesperisBatForm.isBat(p),"Shift landing exits bat form");
+        h.assertTrue(Math.abs(p.getBbWidth()-0.6F)<0.001F && Math.abs(p.getBbHeight()-1.8F)<0.001F,"Exit restores the player hitbox");
+        h.succeed();
+    }
     @GameTest(template="empty") public static void vesperisFlightRespectsCreativeFlight(GameTestHelper h){
         var p=serverPlayer(h,Race.VESPERIS);
         p.setGameMode(GameType.CREATIVE);

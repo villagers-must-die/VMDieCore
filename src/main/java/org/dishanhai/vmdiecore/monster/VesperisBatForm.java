@@ -16,6 +16,10 @@ import net.minecraft.world.entity.player.Player;
  */
 public final class VesperisBatForm {
     public static final double BAT_MAX_HEALTH = 6.0D;
+    /** Vanilla bat hitbox and eye height from EntityType.BAT. */
+    public static final float BAT_WIDTH = 0.5F;
+    public static final float BAT_HEIGHT = 0.9F;
+    public static final float BAT_EYE_HEIGHT = 0.45F;
     private static final ResourceLocation HEALTH_MODIFIER = MonsterPerspective.id("vesperis_bat_health");
     private static final String BAT_FORM = "mp_vesperis_bat_form";
     private static final String[] LEGACY_KEYS = {"mp_vampire_bat_form", "mp_vampire_bat_granted", "mp_vampire_bat_old_mayfly",
@@ -37,6 +41,7 @@ public final class VesperisBatForm {
         if (!canEnter(player)) return false;
         float fraction = player.getHealth() / Math.max(0.01F, player.getMaxHealth());
         player.getPersistentData().putBoolean(BAT_FORM, true);
+        player.refreshDimensions();
         applyHealthModifier(player);
         float newMax = player.getMaxHealth();
         if (player.isAlive()) {
@@ -65,6 +70,7 @@ public final class VesperisBatForm {
         AttributeInstance maxHealth = player.getAttribute(Attributes.MAX_HEALTH);
         if (maxHealth != null) maxHealth.removeModifier(HEALTH_MODIFIER);
         clearKeys(player);
+        player.refreshDimensions();
         if (player.isAlive()) {
             float newMax = player.getMaxHealth();
             player.setHealth(Mth.clamp(newMax * fraction, 0.01F, newMax));
@@ -120,6 +126,7 @@ public final class VesperisBatForm {
         if (player.isAlive()) {
             player.setHealth(Math.min(player.getHealth(), player.getMaxHealth()));
         }
+        player.refreshDimensions();
     }
 
     public static void onLogout(ServerPlayer player) {
@@ -140,6 +147,7 @@ public final class VesperisBatForm {
         AttributeInstance maxHealth = player.getAttribute(Attributes.MAX_HEALTH);
         if (maxHealth != null) maxHealth.removeModifier(HEALTH_MODIFIER);
         clearKeys(player);
+        player.refreshDimensions();
     }
 
     /** Clears transient state on death/respawn; also strips the health modifier. */
@@ -147,6 +155,7 @@ public final class VesperisBatForm {
         AttributeInstance maxHealth = player.getAttribute(Attributes.MAX_HEALTH);
         if (maxHealth != null) maxHealth.removeModifier(HEALTH_MODIFIER);
         clearKeys(player);
+        player.refreshDimensions();
     }
 
     /** Moves pre-change bat-form keys to the current mp_vesperis_bat_form key and drops obsolete flight keys. */

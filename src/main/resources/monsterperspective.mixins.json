@@ -3,6 +3,6 @@
   "package": "org.dishanhai.vmdiecore.monster.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": ["PlayerMixin", "LivingEntityMixin", "CraftingGateMixin", "EntityMixin", "IngredientMixin", "UselessFireCompatMixin", "KillCommandMixin"],
-  "client": ["WalkAnimationAccessor", "EntityRendererInvoker"],
+  "client": ["WalkAnimationAccessor", "EntityRendererInvoker", "GameRendererMixin"],
   "injectors": {"defaultRequire": 1}
 }

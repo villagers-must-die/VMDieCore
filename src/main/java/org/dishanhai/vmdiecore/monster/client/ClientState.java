@@ -25,7 +25,7 @@ public final class ClientState {
             String id=RACES.get(p.getUUID());
             if(id!=null && !id.equals(p.getPersistentData().getString("mp_race"))){p.getPersistentData().putString("mp_race",id);p.refreshDimensions();}
             Boolean bat=BATS.get(p.getUUID());
-            if(bat!=null && bat!=p.getPersistentData().getBoolean("mp_vesperis_bat_form")){p.getPersistentData().putBoolean("mp_vesperis_bat_form",bat);}
+            if(bat!=null && bat!=p.getPersistentData().getBoolean("mp_vesperis_bat_form")){p.getPersistentData().putBoolean("mp_vesperis_bat_form",bat);p.refreshDimensions();}
         }
         if(pendingOpen && mc.screen==null){pendingOpen=false;mc.setScreen(new ArchiveScreen());}
     }
