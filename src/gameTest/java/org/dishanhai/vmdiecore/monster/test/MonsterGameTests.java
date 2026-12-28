@@ -182,6 +182,44 @@ public final class MonsterGameTests {
         h.assertTrue(p.getAbilities().mayfly,"Vesperis flight restored after reconnect");
         h.succeed();
     }
+    @GameTest(template="empty") public static void skeletonFreecamBodyBlocksDamageAndKnockback(GameTestHelper h){
+        var p=serverPlayer(h,Race.SKELETON);p.setHealth(p.getMaxHealth());p.invulnerableTime=0;
+        SkeletonFreecam.setActive(p,true);
+        h.assertTrue(SkeletonFreecam.isActive(p),"Freecam protection is active for a skeleton");
+        boolean damaged=p.hurt(p.damageSources().genericKill(),10000.0F);
+        h.assertTrue(!damaged && p.isAlive() && Math.abs(p.getHealth()-p.getMaxHealth())<0.001F,"Protected body takes no damage even from invulnerability-bypassing damage");
+        boolean normalDamaged=p.hurt(p.damageSources().generic(),10.0F);
+        h.assertTrue(!normalDamaged && p.isAlive() && Math.abs(p.getHealth()-p.getMaxHealth())<0.001F,"Protected body takes no ordinary damage");
+        var before=p.getDeltaMovement();
+        p.knockback(1.0D,1.0D,0.0D);
+        h.assertTrue(p.getDeltaMovement().distanceTo(before)<1.0E-6D,"Protected body is not knocked back");
+        var zombie=new net.minecraft.world.entity.monster.Zombie(h.getLevel());
+        zombie.setTarget(p);
+        h.assertTrue(zombie.getTarget()==p,"Mobs can still target the protected body");
+        boolean hit=zombie.doHurtTarget(p);
+        h.assertTrue(!hit && zombie.getTarget()==p && Math.abs(p.getHealth()-p.getMaxHealth())<0.001F,"A mob can target and attack the body, but deals no damage");
+        p.getPersistentData().putBoolean(ZombieFrenzy.KILL_COMMAND,true);
+        try{p.invulnerableTime=0;p.hurt(p.damageSources().genericKill(),10000.0F);}finally{p.getPersistentData().remove(ZombieFrenzy.KILL_COMMAND);}
+        h.assertTrue(p.isDeadOrDying(),"Admin /kill bypasses the freecam protection");
+        h.assertTrue(!SkeletonFreecam.isActive(p),"Protection is cleared on death");
+        h.succeed();
+    }
+    @GameTest(template="empty") public static void skeletonFreecamOnlyAppliesToSkeletons(GameTestHelper h){
+        var skeleton=serverPlayer(h,Race.SKELETON);
+        SkeletonFreecam.setActive(skeleton,true);
+        SkeletonFreecam.setActive(skeleton,false);
+        h.assertTrue(!SkeletonFreecam.isActive(skeleton),"Closing freecam turns protection off");
+        SkeletonFreecam.setActive(skeleton,true);
+        skeleton.getPersistentData().putString("mp_race",Race.ZOMBIE.id());
+        SkeletonFreecam.tick(skeleton);
+        h.assertTrue(!SkeletonFreecam.isActive(skeleton),"Leaving the skeleton race invalidates protection");
+        var zombie=serverPlayer(h,Race.ZOMBIE);SkeletonFreecam.setActive(zombie,true);
+        h.assertTrue(!SkeletonFreecam.isActive(zombie),"Non-skeleton players cannot claim freecam protection");
+        var plain=serverPlayer(h,Race.SKELETON);plain.invulnerableTime=0;float hp=plain.getHealth();
+        boolean hurt=plain.hurt(plain.damageSources().genericKill(),1.0F);
+        h.assertTrue(hurt && plain.getHealth()<hp,"Skeleton outside freecam still takes normal damage");
+        h.succeed();
+    }
     @GameTest(template="empty") public static void zombieFrenzyDelaysDeath(GameTestHelper h){
         var p=serverPlayer(h,Race.ZOMBIE);p.setHealth(20.0F);p.invulnerableTime=0;
         p.hurt(p.damageSources().genericKill(),10000.0F);

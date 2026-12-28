@@ -21,6 +21,13 @@ public final class Network {
         public static final StreamCodec<FriendlyByteBuf,Choose> CODEC=StreamCodec.of((b,p)->b.writeUtf(p.race,32),b->new Choose(b.readUtf(32)));
         public Type<Choose> type(){return TYPE;}
     }
+    /** Client reports whether its soul is currently out in Freecam; only skeleton players are accepted. */
+    public record FreecamState(boolean active) implements CustomPacketPayload {
+        public static final Type<FreecamState> TYPE=new Type<>(MonsterPerspective.id("freecam_state"));
+        public static final StreamCodec<FriendlyByteBuf,FreecamState> CODEC=StreamCodec.of(
+            (b,p)->b.writeBoolean(p.active),b->new FreecamState(b.readBoolean()));
+        public Type<FreecamState> type(){return TYPE;}
+    }
     /** Client asks the server to open the archive; the server decides whether the player may see it. */
     public record Open() implements CustomPacketPayload {
         public static final Type<Open> TYPE=new Type<>(MonsterPerspective.id("open"));
@@ -36,6 +43,9 @@ public final class Network {
         });
         r.playToServer(Open.TYPE,Open.CODEC,(p,c)->{
             if(c.player() instanceof ServerPlayer sp) RaceEvents.requestOpen(sp);
+        });
+        r.playToServer(FreecamState.TYPE,FreecamState.CODEC,(p,c)->{
+            if(c.player() instanceof ServerPlayer sp) SkeletonFreecam.setActive(sp,p.active());
         });
     }
     public static Sync packet(ServerPlayer p,boolean open){

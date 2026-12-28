@@ -3,7 +3,7 @@
 - 依据：`VMDieCore_种族能力实现指导.md`
 - 基线：`68944ac`；构建：`vmdiecore-0.2.0.jar`
 - 后续更新：`5addb5a`（死亡狂热不可解除）、本次飞行策略调整（Vesperis 直接飞行，飞行时自动进入蝙蝠形态）
-- GameTest：**73 个全部通过**
+- GameTest：**75 个全部通过**（Freecam 保护见 [skeleton-freecam-report.md](skeleton-freecam-report.md)）
 
 ---
 

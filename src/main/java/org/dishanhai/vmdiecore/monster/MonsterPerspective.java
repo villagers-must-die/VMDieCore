@@ -57,6 +57,7 @@ public final class MonsterPerspective {
         bus.addListener(Network::register);
         NeoForge.EVENT_BUS.register(new RaceEvents());
         NeoForge.EVENT_BUS.register(new ZombieFrenzy());
+        NeoForge.EVENT_BUS.register(new SkeletonFreecam());
         NeoForge.EVENT_BUS.register(new TechEvents());
         NeoForge.EVENT_BUS.register(new AnvilBookEvents());
         NeoForge.EVENT_BUS.register(new Commands());
