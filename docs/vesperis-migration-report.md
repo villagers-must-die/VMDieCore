@@ -56,10 +56,10 @@
 
 - 类 `VampireBatForm` → `VesperisBatForm`（文件重命名，git 记录为 rename）
 - 属性修改器 ID：`vampire_bat_health` → `vesperis_bat_health`
-- 持久键：`mp_vampire_bat_form/granted/old_mayfly/old_flying` → `mp_vesperis_bat_form/...`
-  - `VesperisBatForm.migrateLegacy` 在登录时把旧键迁移到新键并删除旧键（兼容本次迁移前的存档/崩溃残留）
+- 持久键：`mp_vampire_bat_form/granted/old_mayfly/old_flying` → `mp_vesperis_bat_form/...`（后续飞行策略调整后仅保留 `mp_vesperis_bat_form` 与新增的 `mp_vesperis_flight_granted`；旧 granted/old_* 在登录时迁移为飞行标记后清理）
+  - `VesperisBatForm.migrateLegacy` / `VesperisFlight.migrateLegacy` 在登录时把旧键迁移到新键并删除旧键（兼容本次迁移前的存档/崩溃残留）
   - 客户端镜像键同步改为 `mp_vesperis_bat_form`（`ClientState`、`EntityMixin`）
-- 配置项：`vampireBatDoubleTapTicks` → `vesperisBatDoubleTapTicks`（字段 `VESPERIS_BAT_DOUBLE_TAP`，默认 6，2–20）；旧配置文件中的旧键不再读取，启动后会写入新键默认值
+- 配置项：`vampireBatDoubleTapTicks` → `vesperisBatDoubleTapTicks`（字段 `VESPERIS_BAT_DOUBLE_TAP`，默认 6，2–20）；旧配置文件中的旧键不再读取，启动后会写入新键默认值。**注：该配置项已在后续飞行策略调整中移除，不再存在**
 - 未改动：其他种族（ARTHROPOD/spider 等）、血族全部能力/属性/科技权限逻辑
 
 ### 2.4 UI 与本地化
@@ -104,6 +104,6 @@
 - **KubeJS 脚本**：`VMDieTechnology.getRace(player)` 对血族由 `vampire` 变为 `vesperis`；`hasTech` 对旧字符串 `vampire` 仍兼容（`Race.parse`），但建议脚本改用 `vesperis`
 - **外部数据/脚本**：旧存档 `mp_race="vampire"` 登录后自动规范化；若其他模组/脚本直接读写 `mp_race`，请使用 `vesperis`；`Race.parse("vampire")` 仍可读
 - **资源包**：旧本地化键不再存在，覆盖旧键的资源包需更新键名
-- **配置**：`vampireBatDoubleTapTicks` 配置键改名为 `vesperisBatDoubleTapTicks`；旧配置值不会自动迁移，新键使用默认 6
+- **配置**：`vampireBatDoubleTapTicks` 配置键曾改名为 `vesperisBatDoubleTapTicks`；该配置项已在后续飞行策略调整中移除（Vesperis 直接飞行，不再需要双击窗口）
 - **服务端/客户端**：需同一版本 jar（种族字符串随 Sync 传输，协议结构未变）
 - **未实机验证**：本次为命名/数据迁移，已通过 GameTest 与编译；客户端 UI（档案界面英文显示 Vesperis、中文仍显示血族）与旧存档实机登录迁移仍需实机确认

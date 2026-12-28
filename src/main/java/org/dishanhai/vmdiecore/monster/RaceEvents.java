@@ -42,7 +42,9 @@ public final class RaceEvents {
         applyAttributes(p);
         p.setHealth(Math.max(1,p.getMaxHealth()*fraction));
         if(old!=null && old.burns() && !r.burns())p.clearFire();
-        p.refreshDimensions(); Network.sync(p);
+        p.refreshDimensions();
+        VesperisFlight.ensure(p);
+        Network.sync(p);
         p.containerMenu.slotsChanged(p.getInventory());
         message(p,"monsterperspective.message.race_3",Component.translatable(r.title));
         return true;
@@ -71,6 +73,7 @@ public final class RaceEvents {
             if(Race.of(p)==null)p.getPersistentData().putString("mp_race",Race.ZOMBIE.id());
             applyAttributes(p);p.refreshDimensions();
             VesperisBatForm.restoreOnLogin(p);
+            VesperisFlight.ensure(p);
             for(ServerPlayer other:p.getServer().getPlayerList().getPlayers())PacketDistributor.sendToPlayer(p,Network.packet(other,false));
             Network.sync(p);
         }
@@ -83,7 +86,7 @@ public final class RaceEvents {
         boolean death=e.isWasDeath();
         for(String key:old.getAllKeys()){
             if(!key.startsWith("mp_"))continue;
-            if(death && (contains(VesperisBatForm.TRANSIENT_KEYS,key) || contains(ZombieFrenzy.TRANSIENT_KEYS,key)))continue;
+            if(death && (contains(VesperisBatForm.TRANSIENT_KEYS,key) || contains(VesperisFlight.TRANSIENT_KEYS,key) || contains(ZombieFrenzy.TRANSIENT_KEYS,key)))continue;
             now.put(key,old.get(key).copy());
         }
         if(e.getEntity() instanceof ServerPlayer p){
@@ -93,17 +96,20 @@ public final class RaceEvents {
             }else if(VesperisBatForm.isBat(p)){
                 VesperisBatForm.restoreOnLogin(p);
             }
+            VesperisFlight.ensure(p);
         }
     }
     private static boolean contains(String[] keys,String key){for(String k:keys)if(k.equals(key))return true;return false;}
     @SubscribeEvent public void respawn(PlayerEvent.PlayerRespawnEvent e){if(e.getEntity() instanceof ServerPlayer p){
         applyAttributes(p);p.refreshDimensions();
         if(!VesperisBatForm.isBat(p))VesperisBatForm.clearTransient(p);
+        VesperisFlight.ensure(p);
         Network.sync(p);
     }}
     @SubscribeEvent public void dimension(PlayerEvent.PlayerChangedDimensionEvent e){if(e.getEntity() instanceof ServerPlayer p){
         p.refreshDimensions();
         VesperisBatForm.onDimensionChange(p);
+        VesperisFlight.ensure(p);
         Network.sync(p);
     }}
     public static boolean isExposedToSun(Player p){
@@ -114,7 +120,10 @@ public final class RaceEvents {
     }
     @SubscribeEvent public void tick(PlayerTickEvent.Post e){
         Player p=e.getEntity();
-        if(p instanceof ServerPlayer sp && !p.level().isClientSide) VesperisBatForm.tick(sp);
+        if(p instanceof ServerPlayer sp && !p.level().isClientSide){
+            VesperisFlight.ensure(sp);
+            VesperisBatForm.tick(sp);
+        }
         Race r=Race.of(p);if(r==null || !p.isAlive())return;
         // Fluid movement must be predicted by the local client as well as simulated on the server.
         // Exempt flight-capable players before takeoff as well: forcing them down while the

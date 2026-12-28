@@ -101,34 +101,50 @@ public final class MonsterGameTests {
             h.assertTrue(!race.canUseFreecam(),race+" must not use freecam");
         h.succeed();
     }
-    @GameTest(template="empty") public static void vesperisBatFormScalesHealthAndFlight(GameTestHelper h){
+    @GameTest(template="empty") public static void vesperisFlightEntersBatFormAndRestoresHealth(GameTestHelper h){
         var p=serverPlayer(h,Race.VESPERIS);
         p.getAbilities().mayfly=false;p.getAbilities().flying=false;p.setHealth(10.0F);
-        h.assertTrue(VesperisBatForm.enter(p),"Vesperis enters bat form");
-        h.assertTrue(VesperisBatForm.isBat(p),"Bat form state is set");
+        VesperisFlight.ensure(p);
+        h.assertTrue(p.getAbilities().mayfly,"Vesperis race grants flight in player form without bat form");
+        p.getAbilities().flying=true;p.setHealth(10.0F);
+        VesperisBatForm.tick(p);
+        h.assertTrue(VesperisBatForm.isBat(p),"Flying Vesperis enters bat form automatically");
         h.assertTrue(Math.abs(p.getMaxHealth()-6.0F)<0.001F,"Bat form max health is 6");
         h.assertTrue(Math.abs(p.getHealth()-3.0F)<0.001F,"10/20 becomes 3/6");
-        h.assertTrue(p.getAbilities().mayfly,"Bat form grants creative-like flight");
+        h.assertTrue(p.getAbilities().flying,"Entering bat form keeps the current flight");
+        VesperisBatForm.tick(p);
+        h.assertTrue(VesperisBatForm.isBat(p) && Math.abs(p.getHealth()-3.0F)<0.001F,"Already in bat form: no repeated conversion");
         p.setHealth(1.0F);
         VesperisBatForm.exit(p);
         h.assertTrue(!VesperisBatForm.isBat(p),"Bat form exited");
         h.assertTrue(Math.abs(p.getMaxHealth()-20.0F)<0.001F,"Max health restored to 20");
         h.assertTrue(Math.abs(p.getHealth()-(10.0F/3.0F))<0.001F,"1/6 restores to 10/3 of 20");
-        h.assertTrue(!p.getAbilities().mayfly && !p.getAbilities().flying,"Granted flight is revoked");
+        h.assertTrue(p.getAbilities().mayfly && !p.getAbilities().flying,"Vesperis flight remains; current flight stops on landing");
         var nonVesperis=serverPlayer(h,Race.ZOMBIE);
+        nonVesperis.getAbilities().mayfly=true;nonVesperis.getAbilities().flying=true;
+        VesperisFlight.ensure(nonVesperis);
+        VesperisBatForm.tick(nonVesperis);
+        h.assertTrue(!VesperisBatForm.isBat(nonVesperis),"Non-Vesperis flight never enters bat form");
         h.assertTrue(!VesperisBatForm.enter(nonVesperis),"Non-Vesperis cannot enter bat form");
-        var flyer=serverPlayer(h,Race.VESPERIS);flyer.getAbilities().mayfly=true;flyer.getAbilities().flying=true;
-        h.assertTrue(VesperisBatForm.enter(flyer),"Flying Vesperis enters bat form");
-        VesperisBatForm.exit(flyer);
-        h.assertTrue(flyer.getAbilities().mayfly && flyer.getAbilities().flying,"Existing flight permissions are preserved");
         h.succeed();
     }
     @GameTest(template="empty") public static void vesperisBatFormExitsOnRaceChange(GameTestHelper h){
-        var p=serverPlayer(h,Race.VESPERIS);p.setHealth(20.0F);
+        var p=serverPlayer(h,Race.VESPERIS);p.setHealth(20.0F);VesperisFlight.ensure(p);
+        p.getAbilities().flying=true;
         h.assertTrue(VesperisBatForm.enter(p),"Vesperis enters bat form");
         RaceEvents.choose(p,Race.ZOMBIE,true);
         h.assertTrue(!VesperisBatForm.isBat(p),"Leaving the Vesperis race exits bat form");
         h.assertTrue(Math.abs(p.getMaxHealth()-20.0F)<0.001F,"Max health restored after race change");
+        h.assertTrue(!p.getAbilities().mayfly && !p.getAbilities().flying,"Flight granted by the race is revoked when leaving Vesperis");
+        h.succeed();
+    }
+    @GameTest(template="empty") public static void vesperisFlightRespectsCreativeFlight(GameTestHelper h){
+        var p=serverPlayer(h,Race.VESPERIS);
+        p.setGameMode(GameType.CREATIVE);
+        VesperisFlight.ensure(p);
+        h.assertTrue(p.getAbilities().mayfly && !p.getPersistentData().getBoolean("mp_vesperis_flight_granted"),"Creative flight is not claimed by the race");
+        RaceEvents.choose(p,Race.ZOMBIE,true);
+        h.assertTrue(p.getAbilities().mayfly,"Leaving Vesperis keeps creative flight");
         h.succeed();
     }
     @GameTest(template="empty") public static void vesperisBatFormClearsOnDeathClone(GameTestHelper h){
@@ -142,24 +158,28 @@ public final class MonsterGameTests {
     }
     @GameTest(template="empty") public static void vesperisBatFormShiftLandingExits(GameTestHelper h){
         var p=serverPlayer(h,Race.VESPERIS);p.setHealth(20.0F);
+        VesperisFlight.ensure(p);
+        p.getAbilities().flying=true;
         h.assertTrue(VesperisBatForm.enter(p),"Vesperis enters bat form");
         p.setOnGround(false);p.setShiftKeyDown(true);VesperisBatForm.tick(p);
         h.assertTrue(VesperisBatForm.isBat(p),"Shift in the air does not exit bat form");
         p.setOnGround(true);VesperisBatForm.tick(p);
         h.assertTrue(!VesperisBatForm.isBat(p),"Shift while landed exits bat form");
-        h.assertTrue(!p.getAbilities().mayfly,"Granted flight is revoked on landing");
+        h.assertTrue(p.getAbilities().mayfly && !p.getAbilities().flying,"Vesperis flight remains available while the current flight stops");
         h.succeed();
     }
     @GameTest(template="empty") public static void vesperisBatFormRestoresOnLogin(GameTestHelper h){
         var p=serverPlayer(h,Race.VESPERIS);p.setHealth(10.0F);
+        VesperisFlight.ensure(p);p.getAbilities().flying=true;
         h.assertTrue(VesperisBatForm.enter(p),"Vesperis enters bat form");
         var max=p.getAttribute(Attributes.MAX_HEALTH);if(max!=null)max.removeModifier(MonsterPerspective.id("vesperis_bat_health"));
-        p.getAbilities().mayfly=false;p.onUpdateAbilities();
+        p.getAbilities().mayfly=false;p.getAbilities().flying=false;p.onUpdateAbilities();
         h.assertTrue(Math.abs(p.getMaxHealth()-20.0F)<0.01F,"Modifier removed to simulate a reconnect");
         VesperisBatForm.restoreOnLogin(p);
         h.assertTrue(Math.abs(p.getMaxHealth()-6.0F)<0.01F,"Bat health cap restored after reconnect");
-        h.assertTrue(p.getAbilities().mayfly,"Bat flight restored after reconnect");
         h.assertTrue(Math.abs(p.getHealth()-3.0F)<0.01F,"Saved bat health is kept");
+        VesperisFlight.ensure(p);
+        h.assertTrue(p.getAbilities().mayfly,"Vesperis flight restored after reconnect");
         h.succeed();
     }
     @GameTest(template="empty") public static void zombieFrenzyDelaysDeath(GameTestHelper h){

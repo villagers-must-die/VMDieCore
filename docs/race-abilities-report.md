@@ -2,11 +2,22 @@
 
 - 依据：`VMDieCore_种族能力实现指导.md`
 - 基线：`68944ac`；构建：`vmdiecore-0.2.0.jar`
-- GameTest：**71 个全部通过**（新增 9 个相关测试）
+- 后续更新：`5addb5a`（死亡狂热不可解除）、本次飞行策略调整（Vesperis 直接飞行，飞行时自动进入蝙蝠形态）
+- GameTest：**73 个全部通过**
 
 ---
 
-## 1. 血族蝙蝠形态（VesperisBatForm）
+## 1. 血族（Vesperis）飞行与蝙蝠形态（VesperisFlight / VesperisBatForm）
+
+### 当前策略
+
+- **Vesperis 直接拥有创造式飞行能力**：不需要先进入蝙蝠形态。`VesperisFlight.ensure` 在登录、重生、维度切换、换种族、Clone 以及每个服务端 tick 维护：
+  - Vesperis 且非创造/旁观：若 `mayfly == false` → 设为 `true`，并写入 `mp_vesperis_flight_granted=true`
+  - 离开 Vesperis 种族：仅当本种族授予过飞行且当前非创造/旁观时 → `mayfly=false`、`flying=false` 并清除标记；创造/旁观/其他模组的飞行不受影响
+  - 创造/旁观状态：释放本种族的飞行所有权标记，不修改其飞行能力
+- **飞行时自动进入蝙蝠形态**：服务端 tick 检测到 `Race == VESPERIS`、存活、非旁观、非乘客、`abilities.flying == true` 且未处于蝙蝠形态 → `VesperisBatForm.enter`（按比例转换血量、上限 6、广播 Sync、显示提示）；已在蝙蝠形态时不变（不重复转换）
+- **退出逻辑不变**：Shift + 落地（非乘客/旁观）→ `exit`：恢复玩家模型与最大生命值（按比例回血），清除形态状态；当前飞行停止（`flying=false` 并同步能力），但保留 Vesperis 的飞行能力（可再次双击跳跃起飞 → 再次变蝙蝠）
+- 种族变更、死亡、退服、登录/维度恢复沿用原有规则（见下方）
 
 ### 状态与数据
 
@@ -15,19 +26,19 @@
 | 键 | 类型 | 含义 |
 |---|---|---|
 | `mp_vesperis_bat_form` | boolean | 当前是否处于蝙蝠形态 |
-| `mp_vesperis_bat_granted` | boolean | 本次形态是否由本能力授予了飞行权限 |
-| `mp_vesperis_bat_old_mayfly` | boolean | 变身前的 `mayfly` |
-| `mp_vesperis_bat_old_flying` | boolean | 变身前的 `flying` |
+| `mp_vesperis_flight_granted` | boolean | 当前飞行是否由 Vesperis 种族授予（离开种族时据此撤销） |
+
+旧键 `mp_vampire_bat_*`、`mp_vesperis_bat_granted`、`mp_vesperis_bat_old_mayfly`、`mp_vesperis_bat_old_flying` 在登录时迁移/清理（旧 bat granted 会转为新的种族飞行标记）。
 
 最大生命值修改器：`MonsterPerspective.id("vesperis_bat_health")`，`ADD_MULTIPLIED_TOTAL`，数值按当前（不含本修改器的）最大生命值动态计算，使最终上限为 **6**；每 tick 校验最终上限，如其他模组修改了最大生命值会在不改变当前生命值比例的前提下重新贴合 6。
 
-### 进入流程（`VesperisBatForm.enter`，仅服务端）
+### 进入流程（`VesperisBatForm.enter`，仅服务端，由飞行状态触发）
 
 1. 校验：`Race == VESPERIS`、存活、非旁观、非乘客、未睡眠、未处于蝙蝠形态
-2. 记录当前生命比例与原有飞行权限（`mayfly` / `flying`）
-3. 写入状态键、添加 `vesperis_bat_health` 修改器（上限 → 6）
+2. 记录当前生命比例
+3. 写入 `mp_vesperis_bat_form`、添加 `vesperis_bat_health` 修改器（上限 → 6）
 4. 当前生命按比例转换：`newMax * oldHealth / oldMax`（例：10/20 → 3/6）
-5. `mayfly = true`，调用 `ServerPlayer.onUpdateAbilities()` 同步能力包
+5. 不改动飞行状态（保持 `flying=true`，玩家继续以蝙蝠形态飞行）
 6. 广播 `Network.Sync`（携带 bat 标记）并显示行动栏提示
 
 ### 退出流程（`VesperisBatForm.exit`）
@@ -35,24 +46,23 @@
 1. 记录当前生命比例
 2. 移除 `vesperis_bat_health` 修改器（恢复原有最大生命值，如 20）
 3. 清除形态状态键，按比例恢复当前生命（例：3/6 → 10/20）
-4. 仅当 `granted == true`（原本没有飞行权限）且当前不是创造/旁观时，恢复 `mayfly = oldMayfly`、`flying = oldFlying`；否则不触碰外部授予的飞行权限
-5. 同步能力包与 `Sync`
+4. 若当前 `flying == true`：设为 `false` 并调用 `ServerPlayer.onUpdateAbilities()`（保留 Vesperis 的 `mayfly`；避免玩家模型刚恢复就因仍在飞行而立刻再次变蝙蝠）
+5. 广播 `Sync` 并显示恢复提示
 
 ### 退出触发
 
 - **Shift + 落地**：服务端 `PlayerTickEvent.Post` 中检测 `isShiftKeyDown() && onGround()`（非乘客/旁观），满足即退出（空中按 Shift 不退出）
-- 种族变更为非血族：`RaceEvents.choose` 在换种族前调用 `VesperisBatForm.onRaceChange` → `exit`
-- 死亡：`PlayerEvent.Clone`（死亡）跳过所有蝙蝠瞬态键并清除修改器，重生后回到普通形态与 20 上限
-- 退出服务器：`PlayerLoggedOutEvent` 中退出形态（若存档在退出前已写入 bat 状态，登录时 `restoreOnLogin` 会重新应用上限/飞行，保证一致）
-- 崩溃/重启后登录：`login` 中 `restoreOnLogin` 重新添加修改器、把生命裁剪到新上限、恢复 `mayfly` 并同步
-- 维度切换 / 末地传送门重生：同实体维度切换在 `PlayerChangedDimensionEvent` 中重新应用；末地传送门（非死亡 Clone）会复制状态并在 `Clone` 中 `restoreOnLogin`
-- `/monster race ... reset`：先退出形态再重置为僵尸
+- 种族变更为非血族：`RaceEvents.choose` 在换种族前调用 `VesperisBatForm.onRaceChange` → `exit`；随后 `VesperisFlight.ensure` 按所有权撤销种族授予的飞行
+- 死亡：`PlayerEvent.Clone`（死亡）跳过蝙蝠形态与 `mp_vesperis_flight_granted` 瞬态键并清除修改器，重生后回到普通形态与 20 上限；重生事件再调用 `VesperisFlight.ensure`
+- 退出服务器：`PlayerLoggedOutEvent` 中退出形态（若存档在退出前已写入 bat 状态，登录时 `restoreOnLogin` 会重新应用上限，保证一致）
+- 崩溃/重启后登录：`login` 中 `restoreOnLogin` 重新添加修改器、把生命裁剪到新上限；`VesperisFlight.ensure` 维护飞行能力并同步
+- 维度切换 / 末地传送门重生：同实体维度切换在 `PlayerChangedDimensionEvent` 中重新应用；末地传送门（非死亡 Clone）会复制状态并在 `Clone` 中 `restoreOnLogin`；两种路径都会调用 `VesperisFlight.ensure`
+- `/monster race ... reset`：先退出形态再重置为僵尸，并调用 `VesperisFlight.ensure` 撤销种族飞行
 
-### 客户端（双击与渲染）
+### 客户端
 
-- 双击检测：`ClientEvents.tick` 中检测本地玩家的 `mc.options.keyJump.consumeClick()`（使用玩家实际跳跃键，不硬编码空格），两次按下的间隔 ≤ 配置 `vesperisBatDoubleTapTicks`（默认 6 tick，范围 2–20）且当前是血族、非蝙蝠形态、存活、非旁观、无界面打开时，发送 `Network.BatFormRequest`；不消耗普通跳跃/创造飞行所需的按键状态（原版飞行使用 `input.jumping` 状态）
-- 服务器收到请求再次完整校验（`VesperisBatForm.canEnter`），形态只能由服务端改变
-- `Network.Sync` 新增 `bat` 字段用于全客户端同步；`ClientState` 将状态镜像到客户端玩家实体的 `mp_vesperis_bat_form`
+- **不再有客户端双击检测与 `BatFormRequest` 包**（已移除）；Vesperis 的 `mayfly` 由服务端授予并同步后，原版 `LocalPlayer` 双击跳跃即可起飞
+- `Network.Sync` 的 `bat` 字段用于全客户端同步；`ClientState` 将状态镜像到客户端玩家实体的 `mp_vesperis_bat_form`
 - 渲染：`RenderPlayerEvent.Pre` 中最先判断蝙蝠形态，用客户端 `Bat` 代理实体渲染（`Map<UUID,Bat>` 独立缓存，不加入世界、不运行 AI；同步位置、旋转、tickCount、无敌/着火/地面状态、速度，启动 `flyAnimationState`），并使用原版 Bat 模型/贴图；保留玩家名字标签
 - 第一人称：`RenderArmEvent` 在蝙蝠形态下取消
 - 原血族“裸装隐形”在 `EntityMixin` 中排除蝙蝠形态（避免蝙蝠模型被误隐藏）
@@ -61,11 +71,12 @@
 
 ### 已自动验证的测试
 
-- `vesperisBatFormScalesHealthAndFlight`：10/20→3/6、退出 1/6→10/3、6→20 上限恢复、授予飞行及撤销、原有飞行权限保留、非血族不能变身
-- `vesperisBatFormShiftLandingExits`：空中 Shift 不退出，落地 Shift 退出
-- `vesperisBatFormExitsOnRaceChange`：切换种族退出并恢复上限
+- `vesperisFlightEntersBatFormAndRestoresHealth`：Vesperis 直接获得飞行；飞行自动进入蝙蝠形态、10/20→3/6、已在蝙蝠形态不重复转换；退出 1/6→10/3、6→20 上限恢复、保留飞行能力且停止当前飞行；非 Vesperis 飞行不变身也不能变身
+- `vesperisBatFormExitsOnRaceChange`：切换种族退出蝙蝠形态、恢复上限并撤销种族授予的飞行
+- `vesperisFlightRespectsCreativeFlight`：创造模式飞行不被种族认领，离开种族后保留创造飞行
+- `vesperisBatFormShiftLandingExits`：空中 Shift 不退出，落地 Shift 退出，保留飞行能力并停止当前飞行
 - `vesperisBatFormClearsOnDeathClone`：死亡克隆不保留形态与 6 上限
-- `vesperisBatFormRestoresOnLogin`：模拟重连（移除修改器）后恢复 6 上限与飞行，保留已保存的 3 点生命
+- `vesperisBatFormRestoresOnLogin`：模拟重连后恢复 6 上限（保留已保存的 3 点生命），`VesperisFlight.ensure` 恢复飞行
 
 ---
 
@@ -119,20 +130,21 @@
 ## 3. 修改文件清单
 
 新增：
+- `src/main/java/org/dishanhai/vmdiecore/monster/VesperisFlight.java`
 - `src/main/java/org/dishanhai/vmdiecore/monster/VesperisBatForm.java`
 - `src/main/java/org/dishanhai/vmdiecore/monster/ZombieFrenzy.java`
 - `src/main/java/org/dishanhai/vmdiecore/monster/mixin/KillCommandMixin.java`
 - `docs/race-abilities-report.md`（本报告）
 
 修改：
-- `monster/RaceEvents.java`：login/logout/clone/respawn/dimension/choose/tick 接入蝙蝠形态；死亡克隆跳过瞬态键；重置/换种族处理
-- `monster/Network.java`：`Sync` 增加 `bat` 字段；新增 `BatFormRequest`（服务器校验）
-- `monster/MonsterPerspective.java`：新增配置 `vesperisBatDoubleTapTicks`（默认 6，2–20）；注册 `ZombieFrenzy` 事件监听
+- `monster/RaceEvents.java`：login/logout/clone/respawn/dimension/choose/tick 接入飞行与蝙蝠形态；死亡克隆跳过瞬态键；重置/换种族处理
+- `monster/Network.java`：`Sync` 增加 `bat` 字段（`BatFormRequest` 已随新策略移除）
+- `monster/MonsterPerspective.java`：注册 `ZombieFrenzy` 事件监听（旧的 `vesperisBatDoubleTapTicks` 配置已随新策略移除）
 - `monster/Commands.java`：`/monster race ... reset` 先退出蝙蝠形态
 - `monster/TechEvents.java`：`LivingDeathEvent` 已被取消时不再执行复活/诅咒逻辑
 - `monster/mixin/EntityMixin.java`：蝙蝠形态下不套用血族裸装隐形
 - `src/main/resources/monsterperspective.mixins.json`：登记 `KillCommandMixin`
-- `monster/client/ClientEvents.java`：跳跃键双击检测、Bat 代理渲染、第一人称手臂取消、缓存清理
+- `monster/client/ClientEvents.java`：Bat 代理渲染、第一人称手臂取消、缓存清理（旧的跳跃键双击检测已移除）
 - `monster/client/ClientState.java`：同步并镜像蝙蝠形态状态
 - `src/main/resources/assets/vmd/lang/{zh_cn,en_us}.json`：形态/狂热提示文本
 - `src/gameTest/.../MonsterGameTests.java`：9 个新测试 + 更新 `fleshGolemResurrectsOwner`
@@ -141,11 +153,11 @@
 
 ## 4. 构建与测试结果
 
-- `gradlew runGameTestServer`：**All 71 required tests passed**
+- `gradlew runGameTestServer`：**All 73 required tests passed**
 - `gradlew build`：成功（见最终 jar 哈希）
 
 未自动化、需实际客户端验证：
-- 双击跳跃的手感与按键重绑定（跳跃键改键后仍生效）/ 创造飞行按键状态未受影响
+- Vesperis 在原版飞行按键（默认双击空格）下起飞、飞行时自动变蝙蝠、Shift 落地退出；创造/旁观/其他模组飞行兼容
 - 其他玩家视角的蝙蝠模型、动画、名字标签；第一人称无手臂
 - Shift 空中/落地边界的实机体验（半砖、楼梯、水面、载具等）
 - 多人模式同步、调试模式下形态/狂热的网络同步表现
@@ -159,8 +171,8 @@
 - **治疗不解除狂热**：触发后状态锁定，即使自然恢复/和平难度恢复/药水/其他模组治疗到满血，5 秒到期仍会通过 `player.kill()` 触发死亡；目前只有 bypass 死亡（`/kill`、金苹果治愈）或最终死亡/肉傀儡复活结算会清理状态
 - **`/kill` 标记**：通过 `KillCommand.kill` 的 Mixin 实现；其他模组直接调用 `kill()`/`hurt(genericKill)` 不会设置标记，因此不会被当作指令击杀
 - **蝙蝠形态与装备**：蝙蝠形态不渲染人形装备；第一人称仅取消 `RenderArmEvent`，手持物品渲染未额外隐藏（按需再调整）
-- **蝙蝠形态跨会话策略**：正常退出服务器时退出形态；若存档在退出前已写入状态（崩溃/强杀），下次登录会恢复到蝙蝠形态并重新应用 6 上限与飞行（保持一致而非丢失）
+- **蝙蝠形态跨会话策略**：正常退出服务器时退出形态；若存档在退出前已写入状态（崩溃/强杀），下次登录会恢复到蝙蝠形态并重新应用 6 上限（飞行能力由 VesperisFlight.ensure 维护）
 - **末地传送门**：非死亡 Clone 保留蝙蝠/狂热状态；非死亡重生的 `PlayerRespawnEvent` 也不再清空狂热，计时/死亡结算才清理
 - **属性兼容**：蝙蝠形态每次 tick 校正最终上限为 6；其他模组若在形态期间动态调整最大生命值，会以 6 为准并裁剪当前生命
-- **客户端输入**：双击通过消耗跳跃键 click 队列检测；若其他模组也消耗跳跃键 click 可能产生竞争；原版跳跃/飞行使用按键按下状态，不受影响
-- **网络兼容**：`Sync` 包新增字段与 `BatFormRequest`，客户端/服务端需同时更新（同一 jar）
+- **飞行所有权**：Vesperis 直接授予 `mayfly`；仅当由本种族授予（`mp_vesperis_flight_granted`）且当前非创造/旁观时，离开种族才撤销飞行；创造/旁观/外部模组飞行不认领、不撤销
+- **网络兼容**：`Sync` 包新增 `bat` 字段，客户端/服务端需同时更新（同一 jar）；`BatFormRequest` 与跳跃键双击配置已移除

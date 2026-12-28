@@ -9,32 +9,19 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 
 /**
- * Vesperis bat form: a temporary, server-authoritative state.
- * The player entity stays a Player; only the client proxy, max health and flight ability change.
- * State is stored in persistent data so it can be restored/reconciled after login or crashes.
+ * Vesperis bat form: a temporary, server-authoritative state entered automatically when a Vesperis
+ * player starts flying. The player entity stays a Player; only the client proxy and max health change.
+ * Leaving the form (Shift + landing) restores the player model and health cap while keeping the race's
+ * flight ability.
  */
 public final class VesperisBatForm {
     public static final double BAT_MAX_HEALTH = 6.0D;
     private static final ResourceLocation HEALTH_MODIFIER = MonsterPerspective.id("vesperis_bat_health");
     private static final String BAT_FORM = "mp_vesperis_bat_form";
-    private static final String GRANTED = "mp_vesperis_bat_granted";
-    private static final String OLD_MAYFLY = "mp_vesperis_bat_old_mayfly";
-    private static final String OLD_FLYING = "mp_vesperis_bat_old_flying";
-    private static final String[] LEGACY_KEYS = {"mp_vampire_bat_form", "mp_vampire_bat_granted", "mp_vampire_bat_old_mayfly", "mp_vampire_bat_old_flying"};
+    private static final String[] LEGACY_KEYS = {"mp_vampire_bat_form", "mp_vampire_bat_granted", "mp_vampire_bat_old_mayfly",
+            "mp_vampire_bat_old_flying", "mp_vesperis_bat_granted", "mp_vesperis_bat_old_mayfly", "mp_vesperis_bat_old_flying"};
     /** Persistent keys that must not survive a death respawn. */
-    public static final String[] TRANSIENT_KEYS = {BAT_FORM, GRANTED, OLD_MAYFLY, OLD_FLYING};
-
-    /** Moves pre-rename bat-form keys (mp_vampire_bat_*) to the current mp_vesperis_bat_* names. */
-    public static void migrateLegacy(Player player) {
-        var data = player.getPersistentData();
-        if (!data.contains(BAT_FORM) && data.contains(LEGACY_KEYS[0])) {
-            data.putBoolean(BAT_FORM, data.getBoolean(LEGACY_KEYS[0]));
-            if (data.contains(LEGACY_KEYS[1])) data.putBoolean(GRANTED, data.getBoolean(LEGACY_KEYS[1]));
-            if (data.contains(LEGACY_KEYS[2])) data.putBoolean(OLD_MAYFLY, data.getBoolean(LEGACY_KEYS[2]));
-            if (data.contains(LEGACY_KEYS[3])) data.putBoolean(OLD_FLYING, data.getBoolean(LEGACY_KEYS[3]));
-        }
-        for (String key : LEGACY_KEYS) data.remove(key);
-    }
+    public static final String[] TRANSIENT_KEYS = {BAT_FORM};
 
     public static boolean isBat(Player player) {
         return player.getPersistentData().getBoolean(BAT_FORM);
@@ -45,28 +32,16 @@ public final class VesperisBatForm {
                 && !player.isPassenger() && !player.isSleeping() && !isBat(player);
     }
 
-    /** Server-side request handler: validates and enters bat form. */
-    public static boolean request(ServerPlayer player) {
-        return enter(player);
-    }
-
+    /** Server-side entry: called when a flying Vesperis player is not yet in bat form. */
     public static boolean enter(ServerPlayer player) {
         if (!canEnter(player)) return false;
         float fraction = player.getHealth() / Math.max(0.01F, player.getMaxHealth());
-        var data = player.getPersistentData();
-        boolean oldMayfly = player.getAbilities().mayfly;
-        boolean oldFlying = player.getAbilities().flying;
-        data.putBoolean(GRANTED, !oldMayfly);
-        data.putBoolean(OLD_MAYFLY, oldMayfly);
-        data.putBoolean(OLD_FLYING, oldFlying);
-        data.putBoolean(BAT_FORM, true);
+        player.getPersistentData().putBoolean(BAT_FORM, true);
         applyHealthModifier(player);
         float newMax = player.getMaxHealth();
         if (player.isAlive()) {
             player.setHealth(Mth.clamp(newMax * fraction, 0.01F, newMax));
         }
-        player.getAbilities().mayfly = true;
-        player.onUpdateAbilities();
         Network.sync(player);
         RaceEvents.message(player, "monsterperspective.message.bat_form_enter");
         return true;
@@ -83,13 +58,10 @@ public final class VesperisBatForm {
                 AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
     }
 
+    /** Leaving bat form (Shift + landing): restore player model and health cap; keep Vesperis flight. */
     public static void exit(ServerPlayer player) {
         if (!isBat(player)) return;
-        var data = player.getPersistentData();
         float fraction = player.getHealth() / Math.max(0.01F, player.getMaxHealth());
-        boolean granted = data.getBoolean(GRANTED);
-        boolean oldMayfly = data.getBoolean(OLD_MAYFLY);
-        boolean oldFlying = data.getBoolean(OLD_FLYING);
         AttributeInstance maxHealth = player.getAttribute(Attributes.MAX_HEALTH);
         if (maxHealth != null) maxHealth.removeModifier(HEALTH_MODIFIER);
         clearKeys(player);
@@ -97,19 +69,24 @@ public final class VesperisBatForm {
             float newMax = player.getMaxHealth();
             player.setHealth(Mth.clamp(newMax * fraction, 0.01F, newMax));
         }
-        // Only revert flight that this form granted; never touch creative/spectator or other-mod flight.
-        if (granted && !player.isCreative() && !player.isSpectator()) {
-            player.getAbilities().mayfly = oldMayfly;
-            player.getAbilities().flying = oldFlying;
+        // Landing ends the current flight so the player model does not immediately turn into a bat again.
+        if (player.getAbilities().flying) {
+            player.getAbilities().flying = false;
+            player.onUpdateAbilities();
         }
-        player.onUpdateAbilities();
         Network.sync(player);
         RaceEvents.message(player, "monsterperspective.message.bat_form_exit");
     }
 
-    /** Server tick for bat form: shift + landing exits; re-establishes the granted flight ability. */
+    /** Server tick: flying Vesperis enters bat form; bat form exits on Shift + landing. */
     public static void tick(ServerPlayer player) {
-        if (!isBat(player)) return;
+        if (!isBat(player)) {
+            if (Race.of(player) == Race.VESPERIS && player.isAlive() && !player.isSpectator()
+                    && player.getAbilities().flying) {
+                enter(player);
+            }
+            return;
+        }
         if (!player.isAlive()) {
             clearTransient(player);
             return;
@@ -123,18 +100,12 @@ public final class VesperisBatForm {
             applyHealthModifier(player);
             if (player.getHealth() > player.getMaxHealth()) player.setHealth(player.getMaxHealth());
         }
-        if (player.getPersistentData().getBoolean(GRANTED)
-                && !player.isCreative() && !player.isSpectator()
-                && !player.getAbilities().mayfly) {
-            player.getAbilities().mayfly = true;
-            player.onUpdateAbilities();
-        }
         if (player.isShiftKeyDown() && player.onGround() && !player.isPassenger() && !player.isSpectator()) {
             exit(player);
         }
     }
 
-    /** Login/end-portal restore: reapply the modifier and flight after attributes/abilities were rebuilt. */
+    /** Login/end-portal restore: reapply the health modifier after attributes were rebuilt. */
     public static void restoreOnLogin(ServerPlayer player) {
         migrateLegacy(player);
         if (!isBat(player)) {
@@ -149,8 +120,6 @@ public final class VesperisBatForm {
         if (player.isAlive()) {
             player.setHealth(Math.min(player.getHealth(), player.getMaxHealth()));
         }
-        player.getAbilities().mayfly = true;
-        player.onUpdateAbilities();
     }
 
     public static void onLogout(ServerPlayer player) {
@@ -168,18 +137,9 @@ public final class VesperisBatForm {
     }
 
     private static void revertOrClear(ServerPlayer player) {
-        var data = player.getPersistentData();
-        boolean granted = data.getBoolean(GRANTED);
-        boolean oldMayfly = data.getBoolean(OLD_MAYFLY);
-        boolean oldFlying = data.getBoolean(OLD_FLYING);
         AttributeInstance maxHealth = player.getAttribute(Attributes.MAX_HEALTH);
         if (maxHealth != null) maxHealth.removeModifier(HEALTH_MODIFIER);
         clearKeys(player);
-        if (granted && !player.isCreative() && !player.isSpectator()) {
-            player.getAbilities().mayfly = oldMayfly;
-            player.getAbilities().flying = oldFlying;
-        }
-        player.onUpdateAbilities();
     }
 
     /** Clears transient state on death/respawn; also strips the health modifier. */
@@ -189,12 +149,19 @@ public final class VesperisBatForm {
         clearKeys(player);
     }
 
+    /** Moves pre-change bat-form keys to the current mp_vesperis_bat_form key and drops obsolete flight keys. */
+    public static void migrateLegacy(Player player) {
+        VesperisFlight.migrateLegacy(player);
+        var data = player.getPersistentData();
+        if (!data.contains(BAT_FORM) && data.contains("mp_vampire_bat_form")) {
+            data.putBoolean(BAT_FORM, data.getBoolean("mp_vampire_bat_form"));
+        }
+        for (String key : LEGACY_KEYS) data.remove(key);
+    }
+
     private static void clearKeys(Player player) {
         var data = player.getPersistentData();
         data.remove(BAT_FORM);
-        data.remove(GRANTED);
-        data.remove(OLD_MAYFLY);
-        data.remove(OLD_FLYING);
         for (String key : LEGACY_KEYS) data.remove(key);
     }
 
