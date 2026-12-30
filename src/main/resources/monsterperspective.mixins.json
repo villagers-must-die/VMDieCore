@@ -2,7 +2,7 @@
   "required": true,
   "package": "org.dishanhai.vmdiecore.monster.mixin",
   "compatibilityLevel": "JAVA_21",
-  "mixins": ["PlayerMixin", "LivingEntityMixin", "CraftingGateMixin", "EntityMixin", "IngredientMixin", "UselessFireCompatMixin"],
-  "client": ["WalkAnimationAccessor", "EntityRendererInvoker"],
+  "mixins": ["PlayerMixin", "LivingEntityMixin", "CraftingGateMixin", "EntityMixin", "IngredientMixin", "UselessFireCompatMixin", "KillCommandMixin"],
+  "client": ["WalkAnimationAccessor", "EntityRendererInvoker", "GameRendererMixin", "LocalPlayerMixin", "GuiHealthAccessor"],
   "injectors": {"defaultRequire": 1}
 }

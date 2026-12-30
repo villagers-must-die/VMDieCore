@@ -139,9 +139,10 @@ public final class DungeonLevelFactory {
 
     private static ChunkGenerator emptyGenerator(MinecraftServer server) {
         Holder<Biome> biome = server.registryAccess().lookupOrThrow(Registries.BIOME)
-                .getOrThrow(Biomes.PLAINS);
-        return new FlatLevelSource(flatSettings(server).withBiomeAndLayers(List.of(),
-                Optional.<HolderSet<StructureSet>>empty(), biome));
+                .getOrThrow(Biomes.THE_VOID);
+        // 显式给一个空的结构集合，Optional.empty() 会退回默认结构生成。
+        Optional<HolderSet<StructureSet>> noStructures = Optional.of(HolderSet.<StructureSet>direct());
+        return new FlatLevelSource(flatSettings(server).withBiomeAndLayers(List.of(), noStructures, biome));
     }
 
     private static FlatLevelGeneratorSettings flatSettings(MinecraftServer server) {

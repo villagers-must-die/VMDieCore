@@ -24,13 +24,23 @@ public class VMDieCore {
 
     public VMDieCore(IEventBus modEventBus, ModContainer modContainer) {
         VMDRegistries.register(modEventBus);
+        modEventBus.addListener((net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent e) ->
+                e.put(VMDRegistries.GRUDGE_SPIRIT.get(), org.dishanhai.vmdiecore.entity.GrudgeSpirit.createAttributes().build()));
         modContainer.registerConfig(ModConfig.Type.COMMON, VMDConfig.SPEC);
         IEventBus gameBus = NeoForge.EVENT_BUS;
         gameBus.addListener(OriginWorld::onPlayerLogin);
         gameBus.addListener(OriginWorld::onMobSpawn);
         gameBus.addListener(DungeonDefinitions::onAddReload);
         gameBus.addListener(DungeonCommands::register);
+        gameBus.addListener(org.dishanhai.vmdiecore.command.MapCommands::register);
+        gameBus.addListener(org.dishanhai.vmdiecore.command.DayCommands::register);
+        gameBus.addListener(org.dishanhai.vmdiecore.day.DayCycle::onServerStarted);
+        gameBus.addListener(org.dishanhai.vmdiecore.day.DayCycle::onServerStopped);
+        gameBus.addListener(org.dishanhai.vmdiecore.day.DayCycle::onServerTick);
+        modEventBus.addListener(org.dishanhai.vmdiecore.map.MapNetwork::register);
+        org.dishanhai.vmdiecore.map.MapStorage.ensureDirs();
         gameBus.addListener((ServerStartedEvent event) -> DungeonPool.restore(event.getServer()));
+        gameBus.addListener((ServerStoppedEvent event) -> org.dishanhai.vmdiecore.map.MapService.shutdown());
         gameBus.addListener((ServerStoppedEvent event) -> DungeonPool.clearAll());
         MonsterPerspective.initialize(modEventBus, modContainer);
     }

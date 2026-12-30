@@ -121,6 +121,13 @@ config="monsterperspective.mixins.json"
     side="BOTH"
 
 [[dependencies.${mod_id}]]
+    modId="freecam"
+    type="optional"
+    versionRange="[0,)"
+    ordering="AFTER"
+    side="CLIENT"
+
+[[dependencies.${mod_id}]]
     modId="modulargolems"
     type="optional"
     versionRange="[3.1.44,)"

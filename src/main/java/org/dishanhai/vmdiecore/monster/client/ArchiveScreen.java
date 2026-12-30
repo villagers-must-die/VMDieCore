@@ -16,8 +16,8 @@ public final class ArchiveScreen extends Screen {
     private static final int BACK=0xFF171914,PANEL=0xFF22251D,LINE=0xFF484B3B;
     private static final int PAPER=0xFFD6CBB1,PAPER_LIGHT=0xFFE2D8C1,INK=0xFF38382B;
     private static final int WHITE=0xFFF0E9D8,MUTED=0xFFB8B6A2,AMBER=0xFFE6AA55,RUST=0xFFDB8771;
-    private static final String[] ROLE={"monsterperspective.ui.role.zombie","monsterperspective.ui.role.skeleton","monsterperspective.ui.role.enderman","monsterperspective.ui.role.arthropod","monsterperspective.ui.role.vampire"};
-    private static final String[] WARNING={"monsterperspective.ui.warning.zombie","monsterperspective.ui.warning.skeleton","monsterperspective.ui.warning.enderman","monsterperspective.ui.warning.arthropod","monsterperspective.ui.warning.vampire"};
+    private static final String[] ROLE={"monsterperspective.ui.role.zombie","monsterperspective.ui.role.skeleton","monsterperspective.ui.role.enderman","monsterperspective.ui.role.arthropod","monsterperspective.ui.role.vesperis"};
+    private static final String[] WARNING={"monsterperspective.ui.warning.zombie","monsterperspective.ui.warning.skeleton","monsterperspective.ui.warning.enderman","monsterperspective.ui.warning.arthropod","monsterperspective.ui.warning.vesperis"};
     private static final int[][] RISKS={{1,2,3},{1,2,4},{1},{2},{1}};
     private Race selected=Race.ZOMBIE;
     private LivingEntity preview;
@@ -117,9 +117,9 @@ public final class ArchiveScreen extends Screen {
             if(selected==Race.ARTHROPOD)scale=Math.min(scale,(int)((w-28)/2.8F));
             renderPreview(g,cx,floor-(int)((bodyHeight/2+0.06F)*scale),scale,mx,my);
         }
-        String caption=selected==Race.VAMPIRE?tr("monsterperspective.ui.player_caption"):tr("monsterperspective.ui.monster_caption");
+        String caption=selected==Race.VESPERIS?tr("monsterperspective.ui.player_caption"):tr("monsterperspective.ui.monster_caption");
         if(!compact){rule(g,x+16,bodyBottom-34,w-32,0xFFAB9C7F);text(g,caption,x+16,bodyBottom-24,12,INK);}
-        else text(g,selected==Race.VAMPIRE?tr("monsterperspective.ui.player_caption_short"):tr("monsterperspective.ui.monster_caption_short"),x+14,bodyBottom-17,12,INK);
+        else text(g,selected==Race.VESPERIS?tr("monsterperspective.ui.player_caption_short"):tr("monsterperspective.ui.monster_caption_short"),x+14,bodyBottom-17,12,INK);
     }
     private void drawBriefing(GuiGraphics g,int mx,int my){
         int x=detailX,w=detailW; text(g,tr(selected.summary),x,bodyY+3,compact?15:19,AMBER);

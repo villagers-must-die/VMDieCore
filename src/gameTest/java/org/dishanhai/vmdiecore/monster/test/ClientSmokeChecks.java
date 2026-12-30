@@ -38,6 +38,15 @@ public final class ClientSmokeChecks {
         if (new ArchiveScreen().getTitle().getString().isEmpty()) {
             throw new IllegalStateException("Migrated archive screen could not be constructed");
         }
+        try {
+            // Forces the LocalPlayer mixin transforms to apply so a bad target/field fails startup.
+            Class.forName("net.minecraft.client.player.LocalPlayer");
+        } catch (ClassNotFoundException e) {
+            throw new IllegalStateException("LocalPlayer class could not be loaded", e);
+        }
+        if (!(client.gui instanceof org.dishanhai.vmdiecore.monster.mixin.GuiHealthAccessor)) {
+            throw new IllegalStateException("Health HUD accessor mixin was not applied to Gui");
+        }
         LogUtils.getLogger().info("VMDieCore client startup checks passed");
         client.execute(client::stop);
     }

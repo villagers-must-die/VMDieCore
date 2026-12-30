@@ -35,17 +35,27 @@ public final class RaceEvents {
             message(p,"monsterperspective.message.race_2");return false;
         }
         float fraction=p.getHealth()/p.getMaxHealth();
+        VesperisBatForm.onRaceChange(p,r);
+        fraction=p.getHealth()/p.getMaxHealth();
         p.getPersistentData().putString("mp_race",r.id());
         p.getPersistentData().putLong("mp_change_after",p.serverLevel().getGameTime()+20L*MonsterPerspective.CHANGE_COOLDOWN.get());
         applyAttributes(p);
         p.setHealth(Math.max(1,p.getMaxHealth()*fraction));
         if(old!=null && old.burns() && !r.burns())p.clearFire();
-        p.refreshDimensions(); Network.sync(p);
+        p.refreshDimensions();
+        VesperisFlight.ensure(p);
+        Network.sync(p);
         p.containerMenu.slotsChanged(p.getInventory());
         message(p,"monsterperspective.message.race_3",Component.translatable(r.title));
         return true;
     }
     public static void message(Player p,String key,Object... args){p.displayClientMessage(Component.translatable(key,args),true);}
+    /** Race editing is operator-only: cheats enabled in single-player, permission level 2 elsewhere. */
+    public static boolean mayEditRace(ServerPlayer p){return p.hasPermissions(2);}
+    public static void requestOpen(ServerPlayer p){
+        if(!mayEditRace(p)){message(p,"monsterperspective.message.no_permission");return;}
+        PacketDistributor.sendToPlayer(p,Network.packet(p,true));
+    }
     private static void modifier(Player p,net.minecraft.core.Holder<Attribute> attribute,String key,double amount,AttributeModifier.Operation op){
         AttributeInstance a=p.getAttribute(attribute); if(a==null)return;
         var id=MonsterPerspective.id(key); a.removeModifier(id);
@@ -59,18 +69,49 @@ public final class RaceEvents {
     }
     @SubscribeEvent public void login(PlayerEvent.PlayerLoggedInEvent e){
         if(e.getEntity() instanceof ServerPlayer p){
+            Race.migrateLegacy(p.getPersistentData());
+            if(Race.of(p)==null)p.getPersistentData().putString("mp_race",Race.ZOMBIE.id());
             applyAttributes(p);p.refreshDimensions();
+            VesperisBatForm.restoreOnLogin(p);
+            VesperisFlight.ensure(p);
             for(ServerPlayer other:p.getServer().getPlayerList().getPlayers())PacketDistributor.sendToPlayer(p,Network.packet(other,false));
-            Network.sync(p);if(Race.of(p)==null)PacketDistributor.sendToPlayer(p,Network.packet(p,true));
+            Network.sync(p);
         }
     }
+    @SubscribeEvent public void logout(PlayerEvent.PlayerLoggedOutEvent e){if(e.getEntity() instanceof ServerPlayer p)VesperisBatForm.onLogout(p);}
     @SubscribeEvent public void track(PlayerEvent.StartTracking e){if(e.getEntity() instanceof ServerPlayer p && e.getTarget() instanceof ServerPlayer t)PacketDistributor.sendToPlayer(p,Network.packet(t,false));}
     @SubscribeEvent public void clone(PlayerEvent.Clone e){
         var old=e.getOriginal().getPersistentData();
-        for(String key:old.getAllKeys())if(key.startsWith("mp_"))e.getEntity().getPersistentData().put(key,old.get(key).copy());
+        var now=e.getEntity().getPersistentData();
+        boolean death=e.isWasDeath();
+        for(String key:old.getAllKeys()){
+            if(!key.startsWith("mp_"))continue;
+            if(death && (contains(VesperisBatForm.TRANSIENT_KEYS,key) || contains(VesperisFlight.TRANSIENT_KEYS,key) || contains(ZombieFrenzy.TRANSIENT_KEYS,key)))continue;
+            now.put(key,old.get(key).copy());
+        }
+        if(e.getEntity() instanceof ServerPlayer p){
+            if(death){
+                VesperisBatForm.clearTransient(p);
+                ZombieFrenzy.clearTransient(p);
+            }else if(VesperisBatForm.isBat(p)){
+                VesperisBatForm.restoreOnLogin(p);
+            }
+            VesperisFlight.ensure(p);
+        }
     }
-    @SubscribeEvent public void respawn(PlayerEvent.PlayerRespawnEvent e){if(e.getEntity() instanceof ServerPlayer p){applyAttributes(p);p.refreshDimensions();Network.sync(p);}}
-    @SubscribeEvent public void dimension(PlayerEvent.PlayerChangedDimensionEvent e){if(e.getEntity() instanceof ServerPlayer p){p.refreshDimensions();Network.sync(p);}}
+    private static boolean contains(String[] keys,String key){for(String k:keys)if(k.equals(key))return true;return false;}
+    @SubscribeEvent public void respawn(PlayerEvent.PlayerRespawnEvent e){if(e.getEntity() instanceof ServerPlayer p){
+        applyAttributes(p);p.refreshDimensions();
+        if(!VesperisBatForm.isBat(p))VesperisBatForm.clearTransient(p);
+        VesperisFlight.ensure(p);
+        Network.sync(p);
+    }}
+    @SubscribeEvent public void dimension(PlayerEvent.PlayerChangedDimensionEvent e){if(e.getEntity() instanceof ServerPlayer p){
+        p.refreshDimensions();
+        VesperisBatForm.onDimensionChange(p);
+        VesperisFlight.ensure(p);
+        Network.sync(p);
+    }}
     public static boolean isExposedToSun(Player p){
         BlockPos eyes=BlockPos.containing(p.getX(),p.getEyeY(),p.getZ());
         return p.level().dimensionType().hasSkyLight() && p.level().isDay()
@@ -78,7 +119,12 @@ public final class RaceEvents {
             && !p.isInWaterOrBubble() && !p.isInPowderSnow;
     }
     @SubscribeEvent public void tick(PlayerTickEvent.Post e){
-        Player p=e.getEntity();Race r=Race.of(p);if(r==null || !p.isAlive())return;
+        Player p=e.getEntity();
+        if(p instanceof ServerPlayer sp && !p.level().isClientSide){
+            VesperisFlight.ensure(sp);
+            VesperisBatForm.tick(sp);
+        }
+        Race r=Race.of(p);if(r==null || !p.isAlive())return;
         // Fluid movement must be predicted by the local client as well as simulated on the server.
         // Exempt flight-capable players before takeoff as well: forcing them down while the
         // double-jump is being processed can land them again and cancel creative flight.
@@ -107,7 +153,7 @@ public final class RaceEvents {
     }
     @SubscribeEvent public void incoming(LivingIncomingDamageEvent e){
         if(!(e.getEntity() instanceof Player p))return; Race r=Race.of(p);if(r==null)return;
-        if(r==Race.VAMPIRE && e.getSource().is(DamageTypes.FALL)){e.setCanceled(true);return;}
+        if(r==Race.VESPERIS && e.getSource().is(DamageTypes.FALL)){e.setCanceled(true);return;}
         if(e.getSource().getEntity() instanceof LivingEntity attacker && e.getSource().getDirectEntity()==attacker){
             var key=r.undead()?Enchantments.SMITE:r==Race.ARTHROPOD?Enchantments.BANE_OF_ARTHROPODS:null;
             if(key!=null){int level=EnchantmentHelper.getItemEnchantmentLevel(p.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(key),attacker.getMainHandItem());
@@ -119,7 +165,7 @@ public final class RaceEvents {
         if(e.getSource().getEntity() instanceof Player attacker && Race.of(attacker)==Race.ARTHROPOD
             && e.getSource().getDirectEntity()==attacker && e.getEntity()!=attacker)
             e.getEntity().addEffect(new MobEffectInstance(MobEffects.POISON,100,0),attacker);
-        if(!(e.getEntity() instanceof ServerPlayer p) || Race.of(p)!=Race.VAMPIRE || !p.isAlive())return;
+        if(!(e.getEntity() instanceof ServerPlayer p) || Race.of(p)!=Race.VESPERIS || !p.isAlive())return;
         long now=p.serverLevel().getGameTime();if(now<p.getPersistentData().getLong("mp_bats_after"))return;
         p.getPersistentData().putLong("mp_bats_after",now+200);
         Bat first=null;
@@ -133,7 +179,7 @@ public final class RaceEvents {
             if(mob.getTarget()==p || mob==e.getSource().getEntity())mob.setTarget(first);
     }
     @SubscribeEvent public void target(LivingChangeTargetEvent e){
-        if(!(e.getNewAboutToBeSetTarget() instanceof Player p) || Race.of(p)!=Race.VAMPIRE)return;
+        if(!(e.getNewAboutToBeSetTarget() instanceof Player p) || Race.of(p)!=Race.VESPERIS)return;
         var bats=p.level().getEntitiesOfClass(Bat.class,p.getBoundingBox().inflate(16),b->b.isAlive() && b.getPersistentData().hasUUID("mp_bat_owner") && b.getPersistentData().getUUID("mp_bat_owner").equals(p.getUUID()));
         if(!bats.isEmpty())e.setNewAboutToBeSetTarget(bats.getFirst());
     }
