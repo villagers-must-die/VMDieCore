@@ -84,7 +84,7 @@ public final class ClientEvents {
         proxy.tickCount=p.tickCount;proxy.setPos(p.position());proxy.xo=p.xo;proxy.yo=p.yo;proxy.zo=p.zo;
         proxy.setYRot(p.getYRot());proxy.yRotO=p.yRotO;proxy.setXRot(p.getXRot());proxy.xRotO=p.xRotO;
         proxy.yBodyRot=p.yBodyRot;proxy.yBodyRotO=p.yBodyRotO;proxy.yHeadRot=p.yHeadRot;proxy.yHeadRotO=p.yHeadRotO;
-        proxy.attackAnim=p.attackAnim;proxy.oAttackAnim=p.oAttackAnim;proxy.hurtTime=p.hurtTime;proxy.deathTime=p.deathTime;
+        proxy.attackAnim=p.attackAnim;proxy.oAttackAnim=p.oAttackAnim;proxy.hurtTime=ClientState.isBatFormTransitionSuppressed(p)?0:p.hurtTime;proxy.deathTime=p.deathTime;
         proxy.setInvisible(p.isInvisible());proxy.setPose(p.getPose());proxy.setOnGround(p.onGround());
         proxy.setSharedFlagOnFire(p.isOnFire());
         proxy.setShiftKeyDown(p.isShiftKeyDown());if(proxy instanceof Mob mob)mob.setAggressive(p.isUsingItem());
@@ -117,7 +117,7 @@ public final class ClientEvents {
         bat.xo=p.xo;bat.yo=p.yo;bat.zo=p.zo;
         bat.setYRot(p.getYRot());bat.yRotO=p.yRotO;bat.setXRot(p.getXRot());bat.xRotO=p.xRotO;
         bat.yBodyRot=p.yBodyRot;bat.yBodyRotO=p.yBodyRotO;bat.yHeadRot=p.yHeadRot;bat.yHeadRotO=p.yHeadRotO;
-        bat.hurtTime=p.hurtTime;bat.deathTime=p.deathTime;
+        bat.hurtTime=ClientState.isBatFormTransitionSuppressed(p)?0:p.hurtTime;bat.deathTime=p.deathTime;
         bat.setInvisible(p.isInvisible());bat.setOnGround(p.onGround());bat.setSharedFlagOnFire(p.isOnFire());
         bat.setDeltaMovement(p.getDeltaMovement());
         bat.setResting(false);

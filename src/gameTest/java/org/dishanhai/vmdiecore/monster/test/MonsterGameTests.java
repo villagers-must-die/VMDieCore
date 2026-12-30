@@ -151,6 +151,19 @@ public final class MonsterGameTests {
         h.assertTrue(Math.abs(p.getBbWidth()-0.6F)<0.001F && Math.abs(p.getBbHeight()-1.8F)<0.001F,"Exit restores the player hitbox");
         h.succeed();
     }
+    @GameTest(template="empty") public static void vesperisBatTransitionDoesNotSimulateDamage(GameTestHelper h){
+        var p=serverPlayer(h,Race.VESPERIS);p.setHealth(10.0F);p.invulnerableTime=0;p.hurtTime=0;
+        VesperisFlight.ensure(p);p.getAbilities().flying=true;
+        VesperisBatForm.tick(p);
+        h.assertTrue(VesperisBatForm.isBat(p),"Entering bat form succeeds");
+        h.assertTrue(p.hurtTime==0 && p.invulnerableTime==0,"Entering bat form does not set hurt/invulnerability feedback state");
+        h.assertTrue(Math.abs(p.getHealth()-3.0F)<0.001F,"Entering bat form preserves the health ratio 10/20 -> 3/6");
+        p.setOnGround(true);p.setShiftKeyDown(true);VesperisBatForm.tick(p);
+        h.assertTrue(!VesperisBatForm.isBat(p),"Leaving bat form succeeds");
+        h.assertTrue(p.hurtTime==0 && p.invulnerableTime==0,"Leaving bat form does not set hurt/invulnerability feedback state");
+        h.assertTrue(Math.abs(p.getHealth()-10.0F)<0.001F,"Leaving bat form preserves the health ratio 3/6 -> 10/20");
+        h.succeed();
+    }
     @GameTest(template="empty") public static void vesperisFlightRespectsCreativeFlight(GameTestHelper h){
         var p=serverPlayer(h,Race.VESPERIS);
         p.setGameMode(GameType.CREATIVE);

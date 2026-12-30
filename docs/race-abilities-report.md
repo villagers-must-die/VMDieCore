@@ -2,8 +2,8 @@
 
 - 依据：`VMDieCore_种族能力实现指导.md`
 - 基线：`68944ac`；构建：`vmdiecore-0.2.0.jar`
-- 后续更新：`5addb5a`（死亡狂热不可解除）、飞行策略调整（Vesperis 直接飞行，飞行时自动进入蝙蝠形态）、蝙蝠形态碰撞箱/受击镜头调整
-- GameTest：**76 个全部通过**（Freecam 保护见 [skeleton-freecam-report.md](skeleton-freecam-report.md)）
+- 后续更新：`5addb5a`（死亡狂热不可解除）、飞行策略调整（Vesperis 直接飞行，飞行时自动进入蝙蝠形态）、蝙蝠形态碰撞箱/受击镜头调整、无伤变身视觉过渡（见 [bat-transition-visual-fix.md](bat-transition-visual-fix.md)）
+- GameTest：**77 个全部通过**（Freecam 保护见 [skeleton-freecam-report.md](skeleton-freecam-report.md)）
 
 ---
 
@@ -63,6 +63,7 @@
 
 - **碰撞箱**：`PlayerMixin.getDefaultDimensions` 在 `Race == VESPERIS`、处于蝙蝠形态且非睡眠姿势时返回与 vanilla `BAT` 相同的 `0.5×0.9`、眼高 `0.45`（`EntityType.BAT` 的定义）；进入/退出/登录恢复/清空瞬态时立即调用 `refreshDimensions()`，客户端在 `Network.Sync` 接收及状态变化时也刷新碰撞箱；退出后恢复种族默认碰撞箱
 - **受击视角摇晃**：新增客户端 Mixin `GameRendererMixin`，在 `GameRenderer.bobHurt` 头部取消执行——当本机相机实体是存活的蝙蝠形态玩家时，不再施加伤害倾斜（damage tilt）造成的视角摇晃，包括刚转化为蝙蝠前后受击的情况；死亡镜头倾斜仍保留，`hurtTime` 未被清零，因此其他玩家看到的蝙蝠代理受击闪红不变
+- **无伤变身视觉过渡**：原版 `LocalPlayer.hurtTo` 会把服务端生命值缩放包误判为受伤（写入 `hurtTime`/`invulnerableTime`），同时 `Gui.displayHealth` 缓存旧上限导致 7 颗多余空心槽与 HUD 闪烁。当前由 `ClientState` 识别本地玩家 bat 边沿并维护短暂过渡窗口；`LocalPlayerMixin` 在窗口内静默应用生命值（真实伤害仍通过 `ClientboundDamageEventPacket` 触发受击反馈）；属性与生命值同步完成后由 `GuiHealthAccessor` 一次性重置 HUD 缓存；`ClientEvents` 在窗口内抑制代理 `hurtTime`。详见 [bat-transition-visual-fix.md](bat-transition-visual-fix.md)
 - 其他视觉：`ClientState` 的 bat 镜像同步同时刷新碰撞箱，第一人称手臂与装备渲染规则不变
 
 ### 客户端
@@ -80,6 +81,7 @@
 - `vesperisFlightEntersBatFormAndRestoresHealth`：Vesperis 直接获得飞行；飞行自动进入蝙蝠形态、10/20→3/6、已在蝙蝠形态不重复转换；退出 1/6→10/3、6→20 上限恢复、保留飞行能力且停止当前飞行；非 Vesperis 飞行不变身也不能变身
 - `vesperisBatFormExitsOnRaceChange`：切换种族退出蝙蝠形态、恢复上限并撤销种族授予的飞行
 - `vesperisBatFormHitboxMatchesBat`：飞行变身后碰撞箱为 0.5×0.9、眼高 0.45；Shift 落地退出后恢复 0.6×1.8 玩家碰撞箱
+- `vesperisBatTransitionDoesNotSimulateDamage`：进入/退出蝙蝠形态均不设置服务端 `hurtTime`/`invulnerableTime`，并保持 10/20→3/6→10/20 的比例
 - `vesperisFlightRespectsCreativeFlight`：创造模式飞行不被种族认领，离开种族后保留创造飞行
 - `vesperisBatFormShiftLandingExits`：空中 Shift 不退出，落地 Shift 退出，保留飞行能力并停止当前飞行
 - `vesperisBatFormClearsOnDeathClone`：死亡克隆不保留形态与 6 上限
@@ -142,7 +144,10 @@
 - `src/main/java/org/dishanhai/vmdiecore/monster/ZombieFrenzy.java`
 - `src/main/java/org/dishanhai/vmdiecore/monster/mixin/KillCommandMixin.java`
 - `src/main/java/org/dishanhai/vmdiecore/monster/mixin/GameRendererMixin.java`
+- `src/main/java/org/dishanhai/vmdiecore/monster/mixin/LocalPlayerMixin.java`
+- `src/main/java/org/dishanhai/vmdiecore/monster/mixin/GuiHealthAccessor.java`
 - `docs/race-abilities-report.md`（本报告）
+- `docs/bat-transition-visual-fix.md`
 
 修改：
 - `monster/RaceEvents.java`：login/logout/clone/respawn/dimension/choose/tick 接入飞行与蝙蝠形态；死亡克隆跳过瞬态键；重置/换种族处理
@@ -156,18 +161,21 @@
 - `monster/client/ClientEvents.java`：Bat 代理渲染、第一人称手臂取消、缓存清理（旧的跳跃键双击检测已移除）
 - `monster/client/ClientState.java`：同步并镜像蝙蝠形态状态，同时刷新客户端碰撞箱
 - `src/main/resources/assets/vmd/lang/{zh_cn,en_us}.json`：形态/狂热提示文本
-- `src/gameTest/.../MonsterGameTests.java`：9 个新测试 + 更新 `fleshGolemResurrectsOwner`
+- `src/gameTest/.../MonsterGameTests.java`：新增蝙蝠飞行、碰撞箱、视觉过渡、狂热、Freecam 等测试并更新旧测试
+- `src/gameTest/.../ClientSmokeChecks.java`：客户端启动冒烟检查中强制加载 `LocalPlayer` 并检查 `GuiHealthAccessor` 注入
 
 ---
 
 ## 4. 构建与测试结果
 
-- `gradlew runGameTestServer`：**All 76 required tests passed**
+- `gradlew runGameTestServer`：**All 77 required tests passed**
+- `gradlew runClient -PclientSmokeTest`：**通过**（标题界面自动退出；`LocalPlayer` Mixin 目标与 `GuiHealthAccessor` 检查通过）
 - `gradlew build`：成功（见最终 jar 哈希）
 
 未自动化、需实际客户端验证：
 - Vesperis 在原版飞行按键（默认双击空格）下起飞、飞行时自动变蝙蝠、Shift 落地退出；创造/旁观/其他模组飞行兼容
 - 蝙蝠形态受击时本机镜头不再摇晃（`GameRendererMixin`），其他玩家仍能看到蝙蝠代理的受击闪红；死亡镜头倾斜保留
+- 无伤变身视觉过渡（`LocalPlayerMixin` + `GuiHealthAccessor`）：进入/退出无模型红闪、HUD 闪烁、7 颗多余空心槽；真实受伤反馈保留。客户端启动冒烟已通过，实际视觉表现仍待实机确认
 - 蝙蝠形态 0.5×0.9 碰撞箱与 0.45 眼高：飞行/落地/狭窄空间/怪物索敌的实际表现与退出后恢复玩家碰撞箱
 - 其他玩家视角的蝙蝠模型、动画、名字标签；第一人称无手臂
 - Shift 空中/落地边界的实机体验（半砖、楼梯、水面、载具等）
@@ -188,4 +196,4 @@
 - **飞行所有权**：Vesperis 直接授予 `mayfly`；仅当由本种族授予（`mp_vesperis_flight_granted`）且当前非创造/旁观时，离开种族才撤销飞行；创造/旁观/外部模组飞行不认领、不撤销
 - **网络兼容**：`Sync` 包新增 `bat` 字段，客户端/服务端需同时更新（同一 jar）；`BatFormRequest` 与跳跃键双击配置已移除
 - **蝙蝠碰撞箱**：形态期间碰撞箱为 0.5×0.9、眼高 0.45（与 vanilla `BAT` 一致）；退出/恢复正常形态后回到种族默认碰撞箱。若在高度不足的空间退出，按原版碰撞/姿势规则处理
-- **受击镜头**：`GameRendererMixin` 仅在存活且处于蝙蝠形态时取消本机 `bobHurt`；死亡镜头倾斜与 `hurtTime`（受击闪红）仍保留，客户端 Mixin 尚未在真实客户端启动中验证
+- **受击/变身镜头与 HUD**：`GameRendererMixin` 仅在存活且处于蝙蝠形态时取消本机 `bobHurt`；`LocalPlayerMixin` 只在变身过渡窗口静默应用健康值，`GuiHealthAccessor` 只重置一次 HUD 缓存。客户端启动冒烟已通过，但真实客户端中的红闪/HUD 视觉效果与真实受伤场景仍需实机验证

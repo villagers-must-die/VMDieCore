@@ -1,8 +1,8 @@
 # 骷髅 Freecam（灵魂出窍）本体保护与最大距离分析
 
 - Freecam 版本：`freecam-neoforge-1.3.0+mc1.21.jar`（客户端模组）
-- GameTest：**76 个全部通过**
-- 构建：`vmdiecore-0.2.0.jar`，396,318 字节，SHA-256 `2341712148C311A7FA5780F06989B9DAB27404267773CB04A785FEFB12138904`
+- GameTest：**77 个全部通过**
+- 构建：`vmdiecore-0.2.0.jar`，399,108 字节，SHA-256 `3AC999A1A9798E99E2950247BD360F4FD5B28F65C754D1CB498320BBF2258B32`
 
 ---
 
@@ -69,7 +69,7 @@
   - 非骷髅上报 `true` 不获得保护
   - 未开启 Freecam 的骷髅正常受到伤害
 
-既有 74 个测试保持通过：**All 76 required tests passed**。
+既有 75 个测试保持通过：**All 77 required tests passed**。
 
 ## 4. Freecam 是否能配置“灵魂出窍最大距离”
 
